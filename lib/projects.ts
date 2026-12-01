@@ -15,13 +15,16 @@ export type Project = {
 };
 
 const projects = collection(db, 'projects');
+function newestFirst(rows: Project[]) {
+  return rows.sort((a, b) => (b.createdAt?.toDate?.().getTime() || 0) - (a.createdAt?.toDate?.().getTime() || 0));
+}
 export async function getApprovedProjects() {
-  const result = await getDocs(query(projects, where('status', '==', 'approved'), orderBy('createdAt', 'desc'), limit(60)));
-  return result.docs.map((item) => ({ id: item.id, ...item.data() }) as Project);
+  const result = await getDocs(query(projects, where('status', '==', 'approved'), limit(60)));
+  return newestFirst(result.docs.map((item) => ({ id: item.id, ...item.data() }) as Project));
 }
 export async function getMyProjectSubmissions(uid: string) {
-  const result = await getDocs(query(projects, where('authorUid', '==', uid), orderBy('createdAt', 'desc'), limit(30)));
-  return result.docs.map((item) => ({ id: item.id, ...item.data() }) as Project);
+  const result = await getDocs(query(projects, where('authorUid', '==', uid), limit(30)));
+  return newestFirst(result.docs.map((item) => ({ id: item.id, ...item.data() }) as Project));
 }
 export async function createProject(data: Omit<Project, 'id' | 'status'>) {
   const ref = doc(projects);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, doc, getDocs, query, where } from 'firebase/firestore/lite';
 import { auth } from '@/lib/firebaseAuth';
@@ -107,6 +107,8 @@ async function prepareCoverImage(file: File) {
 
 export function ProjectsExperience() {
   const [items, setItems] = useState<Project[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(true);
+  const [projectsError, setProjectsError] = useState('');
   const [user, setUser] = useState<User | null>(null);
   const [submissions, setSubmissions] = useState<Project[]>([]);
   const [filter, setFilter] = useState('All Projects');
@@ -119,6 +121,7 @@ export function ProjectsExperience() {
   const [commentDraft, setCommentDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [showSubmissionPopup, setShowSubmissionPopup] = useState(false);
   const [error, setError] = useState('');
   const [endorsed, setEndorsed] = useState<string[]>([]);
   const [title, setTitle] = useState('');
@@ -141,11 +144,17 @@ export function ProjectsExperience() {
     } catch { setSubmissions([]); }
   }), []);
 
-  useEffect(() => {
-    let active = true;
-    void getApprovedProjects().then((rows) => { if (active) setItems(rows); }).catch(() => { if (active) setItems([]); });
-    return () => { active = false; };
+  const loadProjects = useCallback(async () => {
+    setProjectsLoading(true);
+    setProjectsError('');
+    try { setItems(await getApprovedProjects()); }
+    catch (loadError) {
+      console.error('Could not load approved projects', loadError);
+      setProjectsError('Projects could not load right now. Please try again shortly.');
+    } finally { setProjectsLoading(false); }
   }, []);
+
+  useEffect(() => { void loadProjects(); }, [loadProjects]);
 
   useEffect(() => {
     if (!user) { setEndorsed([]); return; }
@@ -196,7 +205,7 @@ export function ProjectsExperience() {
         authorUid: user.uid, authorName: studentName(user), authorPhotoURL: user.photoURL,
         department: department.trim(), coverUrl: '', coverKey, pdfKey,
       });
-      setMessage('Your work has been submitted and is waiting for admin approval.');
+      setShowSubmissionPopup(true);
       setModal(false);
       setTitle(''); setDescription(''); setDepartment(''); setPdf(null); setCover(null);
       setSubmissions(await getMyProjectSubmissions(user.uid));
@@ -305,8 +314,9 @@ export function ProjectsExperience() {
               </div>
             </article>)}
           </div> : <div className="mt-4 rounded-xl border border-[#e8e5df] bg-white px-5 py-10 text-center">
-            <h3 className="text-base font-semibold text-[#343530]">{items.length ? 'No projects match your search' : 'No approved projects yet'}</h3>
-            <p className="mt-2 text-xs leading-5 text-[#77766f]">{items.length ? 'Try another search or category.' : 'Student projects will appear here after they are approved.'}</p>
+            <h3 className="text-base font-semibold text-[#343530]">{projectsLoading ? 'Loading approved projects…' : projectsError ? 'Projects could not load' : items.length ? 'No projects match your search' : 'No approved projects yet'}</h3>
+            <p className="mt-2 text-xs leading-5 text-[#77766f]">{projectsError || (items.length ? 'Try another search or category.' : 'Student projects will appear here after they are approved.')}</p>
+            {projectsError && <button onClick={() => void loadProjects()} className="mt-4 rounded-lg border border-[#d8d4c8] bg-white px-4 py-2 text-xs font-semibold text-[#4a4b44] hover:bg-[#f8f6f2]">Try again</button>}
           </div>}
 
           {totalPages > 1 && <div className="mt-7 flex items-center justify-center gap-2" aria-label="Project pages">
@@ -323,7 +333,21 @@ export function ProjectsExperience() {
       </div>
     </main>
 
-    {commentsFor && <div className="fixed inset-0 z-[75] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"><section role="dialog" aria-modal="true" aria-labelledby="project-comments-title" className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl bg-[#fbfaf7] p-5 sm:rounded-2xl sm:p-6"><div className="flex items-start justify-between"><div><p className="text-[9px] font-bold uppercase tracking-[.16em] text-[#987343]">Project discussion</p><h2 id="project-comments-title" className="mt-1 font-semibold text-[#2d2e29]">{commentsFor.title}</h2></div><button onClick={() => setCommentsFor(null)} aria-label="Close comments" className="rounded-full border border-[#ded9cf] px-3 py-1 text-lg">×</button></div><div className="mt-4 min-h-24 flex-1 space-y-3 overflow-y-auto">{comments.length ? comments.map((comment) => <div key={comment.id} className="rounded-lg bg-white p-3"><p className="text-xs font-semibold">{comment.authorName}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[#64655e]">{comment.text}</p></div>) : <p className="py-8 text-center text-sm text-[#85847c]">Start the conversation about this project.</p>}</div>{error && <p role="alert" className="mt-2 text-xs text-[#a14e43]">{error}</p>}<form onSubmit={(event) => { event.preventDefault(); void postComment(); }} className="mt-4 flex gap-2 border-t border-[#e7e2d9] pt-4"><input value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)} maxLength={500} placeholder={user ? 'Add a comment…' : 'Sign in with Google to join the conversation'} className="form-field"/><button disabled={busy || !commentDraft.trim()} className="shrink-0 rounded-lg bg-[#542a17] px-4 text-xs font-semibold text-white disabled:opacity-40">Post</button></form>{!user && <button onClick={() => void signInReader().then(setUser).catch(() => setError('Google sign-in could not be completed.'))} className="mt-3 text-xs font-semibold text-[#76562f]">Sign in with Google</button>}</section></div>}
+
+    {showSubmissionPopup && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#201a14]/55 p-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowSubmissionPopup(false); }}>
+      <section role="alertdialog" aria-modal="true" aria-labelledby="submission-success-title" aria-describedby="submission-success-description" className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-[0_24px_80px_rgba(28,20,13,.32)]">
+        <div className="h-2 bg-[#84613a]" />
+        <div className="p-6 sm:p-8">
+          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#f3eee5] text-[#72522e]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          </div>
+          <p className="mt-5 text-[10px] font-bold uppercase tracking-[.18em] text-[#987343]">Submission received</p>
+          <h2 id="submission-success-title" className="mt-2 font-serif text-3xl leading-tight text-[#30271f]">Your work is waiting for approval.</h2>
+          <p id="submission-success-description" className="mt-3 text-sm leading-6 text-[#6f6a62]">The review team will check your project before it appears in Projects. You can come back to this page to see its status.</p>
+          <button autoFocus onClick={() => setShowSubmissionPopup(false)} className="mt-7 w-full rounded-lg bg-[#542a17] px-5 py-3 text-sm font-semibold text-white hover:bg-[#442214]">Got it</button>
+        </div>
+      </section>
+    </div>}
 
     {modal && <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModal(false); }}><section role="dialog" aria-modal="true" aria-labelledby="project-form-title" className="max-h-[94vh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-[#fbfaf7] p-5 shadow-2xl sm:rounded-2xl sm:p-7"><div className="flex items-start justify-between"><div><p className="text-[9px] font-bold uppercase tracking-[.16em] text-[#987343]">Student submissions</p><h2 id="project-form-title" className="mt-1 font-serif text-3xl">Post a project</h2><p className="mt-1 text-xs text-[#77766f]">Sign in with Google; your Google name and photo appear on your project.</p></div><button onClick={() => setModal(false)} aria-label="Close" className="rounded-full border border-[#ded9cf] px-3 py-1.5 text-lg">×</button></div>
       {!user && <button onClick={() => void signInReader().then(setUser).catch(() => setError('Google sign-in could not be completed.'))} className="mt-5 w-full rounded-lg border border-[#d8d4c8] bg-white px-4 py-3 text-xs font-semibold">Continue with Google</button>}
