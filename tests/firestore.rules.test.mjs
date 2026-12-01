@@ -7,7 +7,7 @@ import {
   assertSucceeds,
 } from '@firebase/rules-unit-testing';
 import {
-  collection, doc, serverTimestamp, setDoc, updateDoc, deleteDoc, writeBatch,
+  collection, doc, getDoc, serverTimestamp, setDoc, updateDoc, deleteDoc, writeBatch,
 } from 'firebase/firestore';
 
 const projectId = 'demo-universe-city';
@@ -66,6 +66,20 @@ async function createComment(db, uid = 'student-uid-001', postId = 'post-001') {
     postId, postSlug: 'test-post', postTitle: 'Test Post',
     authorUid: uid, authorName: 'Test Student', authorPhotoURL: null,
     text: 'A test comment', parentId: null, createdAt: serverTimestamp(),
+  });
+  return ref;
+}
+
+async function createProject(db, uid = 'student-uid-001') {
+  const ref = doc(collection(db, 'projects'));
+  await setDoc(ref, {
+    title: 'Accessible campus study planner',
+    description: 'A student-built tool to help classmates plan quieter, more accessible study sessions across campus.',
+    category: 'Software', authorUid: uid, authorName: 'Test Student', authorPhotoURL: null,
+    department: 'Computer Science', coverUrl: '',
+    pdfKey: `submissions/${uid}/12345678-abcd-1234-abcd-123456789abc.pdf`,
+    status: 'pending', endorsementCount: 0, commentCount: 0,
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });
   return ref;
 }
@@ -185,5 +199,65 @@ describe('Community Firestore security rules', () => {
     }));
     await assertFails(updateDoc(logRef, { reason: 'Tampered log' }));
     await assertFails(deleteDoc(logRef));
+  });
+});
+
+describe('Project Firestore security rules', () => {
+  it('allows a profiled student to submit a pending project and read their own submission', async () => {
+    const db = signedIn();
+    await createProfile(db);
+    const project = await createProject(db);
+    await assertSucceeds(getDoc(project));
+  });
+
+  it('keeps pending projects private from other students and unauthenticated visitors', async () => {
+    const owner = signedIn();
+    await createProfile(owner);
+    const project = await createProject(owner);
+    await assertFails(getDoc(doc(signedIn('other-student'), 'projects', project.id)));
+    await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'projects', project.id)));
+  });
+
+  it('does not allow students to approve their own projects, while admins can approve', async () => {
+    const owner = signedIn();
+    await createProfile(owner);
+    const project = await createProject(owner);
+    await assertFails(updateDoc(project, { status: 'approved', reviewedAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    const admin = signedIn('admin-uid', 'admin@example.com');
+    await assertSucceeds(updateDoc(doc(admin, 'projects', project.id), {
+      status: 'approved', reviewedBy: 'admin@example.com', reviewedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }));
+  });
+
+  it('requires admins to give a reason when rejecting a project', async () => {
+    const owner = signedIn();
+    await createProfile(owner);
+    const project = await createProject(owner);
+    const admin = signedIn('admin-uid', 'admin@example.com');
+    await assertFails(updateDoc(doc(admin, 'projects', project.id), {
+      status: 'rejected', rejectionReason: '', reviewedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(updateDoc(doc(admin, 'projects', project.id), {
+      status: 'rejected', rejectionReason: 'Please add a clearer project summary.',
+      reviewedBy: 'admin@example.com', reviewedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(getDoc(doc(owner, 'projects', project.id)));
+  });
+
+  it('allows endorsements and comments only after admin approval', async () => {
+    const owner = signedIn();
+    await createProfile(owner);
+    const project = await createProject(owner);
+    const student = signedIn('another-student', 'another@example.com');
+    await createProfile(student, 'another-student', 'another_student');
+    const endorsement = doc(student, 'projects', project.id, 'endorsements', 'another-student');
+    await assertFails(setDoc(endorsement, { uid: 'another-student', createdAt: serverTimestamp() }));
+    const comment = doc(collection(student, 'projects', project.id, 'comments'));
+    await assertFails(setDoc(comment, { uid: 'another-student', authorName: 'Test Student', authorPhotoURL: null, text: 'Nice idea', createdAt: serverTimestamp() }));
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), 'projects', project.id), { status: 'approved' });
+    });
+    await assertSucceeds(setDoc(endorsement, { uid: 'another-student', createdAt: serverTimestamp() }));
+    await assertSucceeds(setDoc(comment, { uid: 'another-student', authorName: 'Test Student', authorPhotoURL: null, text: 'Nice idea', createdAt: serverTimestamp() }));
   });
 });

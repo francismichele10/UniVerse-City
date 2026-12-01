@@ -21,7 +21,7 @@ export function Masthead({
 }: {
   settings: SiteSettings;
   currentCategory?: string;
-  currentPage?: 'about' | 'interviews' | 'community';
+  currentPage?: 'about' | 'interviews' | 'community' | 'projects';
   showNav?: boolean;
 }) {
   const navScrollRef = useRef<HTMLDivElement>(null);
@@ -210,6 +210,13 @@ export function Masthead({
                   }`}
                 >
                   Community
+                </Link>
+
+                <Link
+                  href="/projects"
+                  className={`nav-link ${currentPage === 'projects' ? 'nav-link-active' : ''}`}
+                >
+                  Projects
                 </Link>
 
                 {/* ABOUT */}

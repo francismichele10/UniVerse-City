@@ -1,0 +1,48 @@
+import {
+  addDoc, collection, deleteDoc, doc, getDocs, limit, orderBy, query,
+  serverTimestamp, setDoc, updateDoc, where,
+} from 'firebase/firestore/lite';
+import { db } from '@/lib/firebase';
+
+export const PROJECT_CATEGORIES = ['Electronics', 'Software', 'Energy', 'Other'] as const;
+export const PROJECT_PDF_MAX_BYTES = 20 * 1024 * 1024;
+export type ProjectCategory = typeof PROJECT_CATEGORIES[number];
+export type Project = {
+  id: string; title: string; description: string; category: ProjectCategory;
+  authorUid: string; authorName: string; authorPhotoURL: string | null;
+  department: string; coverUrl: string; pdfKey?: string; status: 'pending' | 'approved' | 'rejected';
+  rejectionReason?: string; endorsementCount?: number; commentCount?: number; createdAt?: { toDate?: () => Date };
+};
+
+const projects = collection(db, 'projects');
+export async function getApprovedProjects() {
+  const result = await getDocs(query(projects, where('status', '==', 'approved'), orderBy('createdAt', 'desc'), limit(60)));
+  return result.docs.map((item) => ({ id: item.id, ...item.data() }) as Project);
+}
+export async function getMyProjectSubmissions(uid: string) {
+  const result = await getDocs(query(projects, where('authorUid', '==', uid), orderBy('createdAt', 'desc'), limit(30)));
+  return result.docs.map((item) => ({ id: item.id, ...item.data() }) as Project);
+}
+export async function createProject(data: Omit<Project, 'id' | 'status'>) {
+  return addDoc(projects, { ...data, status: 'pending', endorsementCount: 0, commentCount: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+}
+export async function reviewProject(project: Project, action: 'approved' | 'rejected', reason: string, adminEmail: string) {
+  await updateDoc(doc(db, 'projects', project.id), {
+    status: action, rejectionReason: action === 'rejected' ? reason.trim() : '',
+    reviewedBy: adminEmail, reviewedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  });
+}
+export async function deleteProject(project: Project) { await deleteDoc(doc(db, 'projects', project.id)); }
+export async function toggleEndorsement(projectId: string, uid: string, active: boolean) {
+  const ref = doc(db, 'projects', projectId, 'endorsements', uid);
+  if (active) await deleteDoc(ref);
+  else await setDoc(ref, { uid, createdAt: serverTimestamp() });
+}
+export type ProjectComment = { id: string; uid: string; authorName: string; text: string; createdAt?: { toDate?: () => Date } };
+export async function getProjectComments(projectId: string) {
+  const result = await getDocs(query(collection(db, 'projects', projectId, 'comments'), orderBy('createdAt', 'asc'), limit(40)));
+  return result.docs.map((item) => ({ id: item.id, ...item.data() }) as ProjectComment);
+}
+export async function addProjectComment(projectId: string, uid: string, authorName: string, text: string) {
+  return addDoc(collection(db, 'projects', projectId, 'comments'), { uid, authorName, authorPhotoURL: null, text: text.trim(), createdAt: serverTimestamp() });
+}
