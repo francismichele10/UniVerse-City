@@ -37,11 +37,11 @@ function validObjectKey(key:string){return validPdfKey(key)||/^covers\/[A-Za-z0-
 export async function POST(request:Request){
   try{
     const claims=await verifyToken(request);if(!claims.sub)return json('Invalid sign-in token.',401);const declared=Number(request.headers.get('Content-Length')||0);
-    if(declared>MAX_BYTES)return json('Each file must be 20 MB or smaller.',413);
     const contentType=request.headers.get('Content-Type')||'';
     const extension:Record<string,string>={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
     if(!extension[contentType])return json('Upload a PDF, JPG, PNG or WebP file.',415);
-    const body=await request.arrayBuffer();if(!body.byteLength||body.byteLength>MAX_BYTES)return json('PDFs must be between 1 byte and 20 MB.',413);
+    if(declared>5*1024*1024)return json('Send PDF files in smaller upload parts.',413);
+    const body=await request.arrayBuffer();if(!body.byteLength||body.byteLength>5*1024*1024)return json('Send PDF files in smaller upload parts.',413);
     const bytes=new Uint8Array(body);
     const valid=contentType==='application/pdf'?new TextDecoder().decode(bytes.slice(0,5))==='%PDF-'
       :contentType==='image/jpeg'?bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff
@@ -52,6 +52,52 @@ export async function POST(request:Request){
     await client.send(new PutObjectCommand({Bucket:bucket,Key:objectKey,Body:bytes,ContentLength:body.byteLength,ContentType:contentType,ContentDisposition:contentType==='application/pdf'?'attachment':'inline',Metadata:{ownerUid:claims.sub}}));
     return Response.json({objectKey});
   }catch(error){const message=error instanceof Error?error.message:'Could not save the PDF.';const status=/sign in|invalid sign-in|expired/i.test(message)?401:message.includes('Vercel')?503:500;return json(message,status);}
+}
+
+export async function PUT(request:Request){
+  try{
+    const claims=await verifyToken(request);if(!claims.sub)return json('Invalid sign-in token.',401);
+    const action=new URL(request.url).searchParams.get('action')||'';
+    const {bucket,client}=storage();
+    if(action==='start'){
+      const input=await request.json() as {contentType?:string};
+      if(input.contentType!=='application/pdf')return json('Multipart upload is only for PDF files.',415);
+      const uploadId=crypto.randomUUID(),objectKey=`submissions/${claims.sub}/${uploadId}.pdf`;
+      return Response.json({objectKey,uploadId});
+    }
+    const objectKey=request.headers.get('X-Object-Key')||'';
+    const uploadId=request.headers.get('X-Upload-Id')||'';
+    if(!validPdfKey(objectKey)||!objectKey.startsWith(`submissions/${claims.sub}/`)||!uploadId||objectKey!==`submissions/${claims.sub}/${uploadId}.pdf`||!/^[a-f0-9-]{36}$/.test(uploadId))return json('Invalid upload session.',400);
+    if(action==='part'){
+      const partNumber=Number(request.headers.get('X-Part-Number'));
+      if(!Number.isInteger(partNumber)||partNumber<1||partNumber>6)return json('Invalid PDF upload part.',400);
+      const body=await request.arrayBuffer();if(!body.byteLength||body.byteLength>5*1024*1024)return json('Each upload part must be 5 MB or smaller.',413);
+      if(partNumber===1&&new TextDecoder().decode(new Uint8Array(body).slice(0,5))!=='%PDF-')return json('The selected file is not a valid PDF.',415);
+      const result=await client.send(new PutObjectCommand({Bucket:bucket,Key:`pending/${claims.sub}/${uploadId}/${partNumber}`,Body:new Uint8Array(body),ContentLength:body.byteLength,ContentType:'application/octet-stream',Metadata:{ownerUid:claims.sub}}));
+      return Response.json({partNumber,etag:result.ETag||String(body.byteLength)});
+    }
+    if(action==='complete'){
+      const input=await request.json() as {parts?:Array<{partNumber:number;etag:string}>;size?:number};
+      const parts=input.parts||[];
+      if(!input.size||input.size>MAX_BYTES||input.size<1||parts.length<1||parts.length>6||parts.some((part,index)=>part.partNumber!==index+1||typeof part.etag!=='string'))return json('PDFs must be between 1 byte and 20 MB.',413);
+      const chunks:Uint8Array[]=[];let total=0;
+      for(let number=1;number<=parts.length;number++){
+        const result=await client.send(new GetObjectCommand({Bucket:bucket,Key:`pending/${claims.sub}/${uploadId}/${number}`}));
+        if(!result.Body)return json('A PDF upload part is missing.',400);
+        const bytes=await result.Body.transformToByteArray();chunks.push(bytes);total+=bytes.byteLength;
+      }
+      if(total!==input.size||new TextDecoder().decode(chunks[0].slice(0,5))!=='%PDF-')return json('The uploaded PDF could not be verified.',400);
+      const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+      await client.send(new PutObjectCommand({Bucket:bucket,Key:objectKey,Body:bytes,ContentLength:total,ContentType:'application/pdf',ContentDisposition:'attachment',Metadata:{ownerUid:claims.sub}}));
+      await Promise.all(Array.from({length:6},(_,index)=>client.send(new DeleteObjectCommand({Bucket:bucket,Key:`pending/${claims.sub}/${uploadId}/${index+1}`}))));
+      return Response.json({objectKey});
+    }
+    if(action==='abort'){
+      await Promise.all(Array.from({length:6},(_,index)=>client.send(new DeleteObjectCommand({Bucket:bucket,Key:`pending/${claims.sub}/${uploadId}/${index+1}`}))));
+      return new Response(null,{status:204});
+    }
+    return json('Invalid upload action.',400);
+  }catch(error){const message=error instanceof Error?error.message:'Could not upload the PDF.';const status=/sign in|invalid sign-in|expired/i.test(message)?401:message.includes('Vercel')?503:500;return json(message,status);}
 }
 
 export async function GET(request:Request){

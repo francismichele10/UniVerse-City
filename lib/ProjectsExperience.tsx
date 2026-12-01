@@ -46,9 +46,46 @@ function dateValue(project: Project) { return project.createdAt?.toDate?.().getT
 function studentName(user: User) { return user.displayName?.trim() || ''; }
 
 async function uploadFile(file: File, user: User) {
+  const token = await user.getIdToken();
+  if (file.type === 'application/pdf' && file.size > 4 * 1024 * 1024) {
+    const start = await fetch('/api/projects/upload?action=start', {
+      method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contentType: file.type }),
+    });
+    if (!start.ok) throw new Error(await start.text() || 'The PDF upload could not be started.');
+    const { objectKey, uploadId } = await start.json() as { objectKey: string; uploadId: string };
+    const parts: Array<{ partNumber: number; etag: string }> = [];
+    try {
+      const chunkSize = 4 * 1024 * 1024;
+      for (let offset = 0, partNumber = 1; offset < file.size; offset += chunkSize, partNumber += 1) {
+        const response = await fetch('/api/projects/upload?action=part', {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream',
+            'X-Object-Key': objectKey, 'X-Upload-Id': uploadId, 'X-Part-Number': String(partNumber),
+          },
+          body: file.slice(offset, Math.min(offset + chunkSize, file.size)),
+        });
+        if (!response.ok) throw new Error(await response.text() || 'A PDF upload part could not be saved.');
+        parts.push(await response.json() as { partNumber: number; etag: string });
+      }
+      const complete = await fetch('/api/projects/upload?action=complete', {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'X-Object-Key': objectKey, 'X-Upload-Id': uploadId },
+        body: JSON.stringify({ parts, size: file.size }),
+      });
+      if (!complete.ok) throw new Error(await complete.text() || 'The PDF upload could not be completed.');
+      return (await complete.json() as { objectKey: string }).objectKey;
+    } catch (error) {
+      await fetch('/api/projects/upload?action=abort', {
+        method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'X-Object-Key': objectKey, 'X-Upload-Id': uploadId },
+      }).catch(() => undefined);
+      throw error;
+    }
+  }
   const response = await fetch('/api/projects/upload', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${await user.getIdToken()}`, 'Content-Type': file.type, 'X-File-Name': file.name },
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': file.type, 'X-File-Name': file.name },
     body: file,
   });
   if (!response.ok) throw new Error(await response.text() || 'The file could not be uploaded.');
