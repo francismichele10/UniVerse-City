@@ -21,12 +21,6 @@ import {
   type ProjectComment,
 } from '@/lib/projects';
 
-const sampleProjects: Project[] = [
-  { id: 'sample-1', title: 'Smart Obstacle Avoiding Robot Car', description: 'An Arduino-powered robot that detects obstacles using ultrasonic sensors and avoids collisions automatically.', category: 'Electronics', authorUid: 'sample', authorName: 'Selby Benard', authorPhotoURL: null, department: 'Electrical & Electronics Eng.', coverUrl: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=85', status: 'approved', endorsementCount: 128, commentCount: 24 },
-  { id: 'sample-2', title: 'Personal Portfolio Website', description: 'A responsive personal portfolio website showcasing my projects, skills, and experience as an engineering student.', category: 'Software', authorUid: 'sample', authorName: 'Selby Benard', authorPhotoURL: null, department: 'Electrical & Electronics Eng.', coverUrl: 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=900&q=85', status: 'approved', endorsementCount: 96, commentCount: 15 },
-  { id: 'sample-3', title: 'Solar-Powered Phone Charging Station', description: 'A portable solar energy system that stores power in a battery and charges phones using USB outputs.', category: 'Energy', authorUid: 'sample', authorName: 'Selby Benard', authorPhotoURL: null, department: 'Electrical & Electronics Eng.', coverUrl: 'https://images.unsplash.com/photo-1509391366360-2e959784a276?auto=format&fit=crop&w=900&q=85', status: 'approved', endorsementCount: 76, commentCount: 12 },
-];
-
 const filters = ['All Projects', ...PROJECT_CATEGORIES];
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
@@ -172,9 +166,8 @@ export function ProjectsExperience() {
   }, [cover]);
 
   const visible = useMemo(() => {
-    const rows = items.length ? items : sampleProjects;
     const term = search.trim().toLowerCase();
-    return rows.filter((project) => (filter === 'All Projects' || project.category === filter)
+    return items.filter((project) => (filter === 'All Projects' || project.category === filter)
       && (!term || `${project.title} ${project.description} ${project.authorName} ${project.department}`.toLowerCase().includes(term)))
       .slice()
       .sort((a, b) => sort === 'Most Liked'
@@ -184,7 +177,7 @@ export function ProjectsExperience() {
   const pageSize = 9;
   const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
   const shown = visible.slice((page - 1) * pageSize, page * pageSize);
-  const showingSamples = items.length === 0;
+  const pendingSubmissions = submissions.filter((project) => project.status === 'pending');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -203,7 +196,7 @@ export function ProjectsExperience() {
         authorUid: user.uid, authorName: studentName(user), authorPhotoURL: user.photoURL,
         department: department.trim(), coverUrl: '', coverKey, pdfKey,
       });
-      setMessage('Your project is submitted and waiting for admin review. We’ll show the decision here when you return.');
+      setMessage('Your work has been submitted and is waiting for admin approval.');
       setModal(false);
       setTitle(''); setDescription(''); setDepartment(''); setPdf(null); setCover(null);
       setSubmissions(await getMyProjectSubmissions(user.uid));
@@ -213,7 +206,6 @@ export function ProjectsExperience() {
   }
 
   async function endorse(project: Project) {
-    if (project.id.startsWith('sample-')) { setMessage('This is a sample card. Endorsements are available on approved student projects.'); return; }
     if (!user) { setError('Sign in with Google to endorse a project.'); return; }
     const active = endorsed.includes(project.id);
     setEndorsed(active ? endorsed.filter((id) => id !== project.id) : [...endorsed, project.id]);
@@ -226,7 +218,6 @@ export function ProjectsExperience() {
   }
 
   async function openComments(project: Project) {
-    if (project.id.startsWith('sample-')) { setMessage('This is a sample card. Discussions are available on approved student projects.'); return; }
     setCommentsFor(project); setCommentDraft(''); setError('');
     try { setComments(await getProjectComments(project.id)); } catch { setComments([]); }
   }
@@ -251,9 +242,9 @@ export function ProjectsExperience() {
           <SearchIcon /><input aria-label="Search projects" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search UniVerse-City..." className="w-full bg-transparent text-xs text-[#393a35] outline-none placeholder:text-[#8c8b84]" />
         </label>
         <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-4">
-          {user ? <button type="button" onClick={() => void signOutReader()} className="flex items-center gap-2 rounded-full px-2 py-1.5 text-left hover:bg-[#f5f2ec]">
+          {user ? <button type="button" aria-label="Sign out" title="Sign out" onClick={() => { if (window.confirm('Are you sure you want to log out?')) void signOutReader(); }} className="flex items-center gap-2 rounded-full px-2 py-1.5 text-left hover:bg-[#f5f2ec]">
             {user.photoURL ? <img src={user.photoURL} alt="" className="h-8 w-8 rounded-full object-cover" /> : <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#eee8dc] text-sm font-semibold text-[#76562f]">{studentName(user).slice(0, 1) || 'S'}</span>}
-            <span className="hidden max-w-[140px] truncate text-xs font-semibold text-[#44443f] sm:block">{studentName(user) || 'Google account'}</span>
+            <span className="hidden max-w-[180px] truncate text-xs font-semibold text-[#44443f] sm:block">{studentName(user) || 'Google account'} · Sign out</span>
           </button> : <button onClick={() => void signInReader().catch(() => setError('Google sign-in could not be completed.'))} className="rounded-full bg-[#342b22] px-4 py-2.5 text-[11px] font-semibold text-white">Sign in with Google</button>}
         </div>
       </div>
@@ -272,9 +263,14 @@ export function ProjectsExperience() {
 
         <section className="pb-12 pt-4 sm:pt-5">
           {message && <div role="status" className="mb-4 flex items-start justify-between gap-4 rounded-lg border border-[#e8dfce] bg-[#fffaf0] px-4 py-3 text-xs leading-5 text-[#786542]">{message}<button onClick={() => setMessage('')} aria-label="Dismiss" className="text-base leading-none">×</button></div>}
+          {pendingSubmissions.length > 0 && <div role="status" aria-live="polite" className="mb-5 rounded-xl border border-[#e8dfce] bg-[#fffaf0] px-5 py-4">
+            <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#987343]">Awaiting approval</p>
+            <p className="mt-1 text-sm font-semibold text-[#5d472a]">Your work is waiting for admin approval.</p>
+            <p className="mt-1 text-xs leading-5 text-[#786f60]">We’ll show it in Projects after the review team approves it. You can check its status below.</p>
+          </div>}
           {submissions.length > 0 && <div className="mb-5 rounded-xl border border-[#e8e0d2] bg-white px-5 py-4">
             <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#987343]">Your submissions</p>
-            <div className="mt-2 divide-y divide-[#eee9df]">{submissions.map((project) => <div key={project.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5"><span className="text-sm font-semibold text-[#393a35]">{project.title}</span><span className={`rounded-full px-3 py-1 text-[9px] font-bold uppercase tracking-wider ${project.status === 'pending' ? 'bg-[#f7f1e5] text-[#8e6d3d]' : project.status === 'approved' ? 'bg-[#edf5ed] text-[#426d48]' : 'bg-[#f7eeee] text-[#934c43]'}`}>{project.status === 'pending' ? 'In review' : project.status}</span>{project.status === 'rejected' && project.rejectionReason && <p className="w-full text-xs text-[#77766f]">Note from the review team: {project.rejectionReason}</p>}</div>)}</div>
+            <div className="mt-2 divide-y divide-[#eee9df]">{submissions.map((project) => <div key={project.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5"><span className="text-sm font-semibold text-[#393a35]">{project.title}</span><span className={`rounded-full px-3 py-1 text-[9px] font-bold uppercase tracking-wider ${project.status === 'pending' ? 'bg-[#f7f1e5] text-[#8e6d3d]' : project.status === 'approved' ? 'bg-[#edf5ed] text-[#426d48]' : 'bg-[#f7eeee] text-[#934c43]'}`}>{project.status === 'pending' ? 'Pending approval' : project.status}</span>{project.status === 'rejected' && project.rejectionReason && <p className="w-full text-xs text-[#77766f]">Note from the review team: {project.rejectionReason}</p>}</div>)}</div>
           </div>}
 
           <div className="flex flex-col gap-3 border-b border-[#e6e2dc] pb-4 lg:flex-row lg:items-center lg:justify-between">
@@ -288,8 +284,7 @@ export function ProjectsExperience() {
           </div>
 
           <div className="mt-5 flex items-end justify-between"><h2 className="text-lg font-bold tracking-[-.02em] text-[#33342f]">Featured Projects</h2><span className="text-[11px] text-[#7a7b75]">{visible.length} projects</span></div>
-          {showingSamples && <p className="mt-3 rounded-lg border border-[#e8dfce] bg-[#fffaf0] px-4 py-2.5 text-[11px] leading-5 text-[#786542]">Preview projects: names, photos and counts are examples. Student project actions will be available on approved projects.</p>}
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.length > 0 ? <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {shown.map((project) => <article key={project.id} className="overflow-hidden rounded-xl border border-[#e8e5df] bg-white shadow-[0_2px_7px_rgba(35,31,25,.06)]">
               <div className="relative aspect-[1.68] overflow-hidden bg-[#e8e2d7]">
                 <ProjectCover src={project.coverUrl || '/projects-hero.jpg'} alt="" className="h-full w-full object-cover" />
@@ -309,13 +304,16 @@ export function ProjectsExperience() {
                 </div>
               </div>
             </article>)}
-          </div>
+          </div> : <div className="mt-4 rounded-xl border border-[#e8e5df] bg-white px-5 py-10 text-center">
+            <h3 className="text-base font-semibold text-[#343530]">{items.length ? 'No projects match your search' : 'No approved projects yet'}</h3>
+            <p className="mt-2 text-xs leading-5 text-[#77766f]">{items.length ? 'Try another search or category.' : 'Student projects will appear here after they are approved.'}</p>
+          </div>}
 
-          <div className="mt-7 flex items-center justify-center gap-2" aria-label="Project pages">
+          {totalPages > 1 && <div className="mt-7 flex items-center justify-center gap-2" aria-label="Project pages">
             <button aria-label="Previous page" disabled={page === 1} onClick={() => setPage((current) => Math.max(1, current - 1))} className="h-9 w-9 rounded-lg border border-[#e5e2dd] bg-white text-[#575852] disabled:opacity-40">‹</button>
             {Array.from({ length: totalPages }, (_, index) => index + 1).map((number) => <button key={number} onClick={() => { setPage(number); document.getElementById('projects-top')?.scrollIntoView(); }} aria-current={page === number ? 'page' : undefined} className={`h-9 min-w-9 rounded-lg px-3 text-xs font-semibold ${page === number ? 'bg-[#542a17] text-white' : 'border border-[#e5e2dd] bg-white text-[#575852]'}`}>{number}</button>)}
             <button aria-label="Next page" disabled={page === totalPages} onClick={() => setPage((current) => Math.min(totalPages, current + 1))} className="h-9 w-9 rounded-lg border border-[#e5e2dd] bg-white text-[#575852] disabled:opacity-40">›</button>
-          </div>
+          </div>}
 
           <div className="mt-8 flex flex-col items-center justify-between gap-4 rounded-xl bg-[#f0ede6] px-5 py-6 sm:flex-row sm:px-7">
             <div><p className="text-[9px] font-bold uppercase tracking-[.17em] text-[#987343]">Have an idea to share?</p><h2 className="mt-1 text-base font-bold text-[#343530]">Show us what you’re working on.</h2><p className="mt-1 text-[11px] text-[#77766f]">Submissions appear after the admin team approves them.</p></div>
