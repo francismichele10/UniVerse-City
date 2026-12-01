@@ -23,21 +23,23 @@ const nav = [
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [checked, setChecked] = useState(false);
+  const [accessError, setAccessError] = useState('');
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    const unsub = watchAdminAuth(async (u) => {
-      if (pathname === '/admin/login') {
-        setChecked(true);
-        return;
-      }
-      if (!u?.email || !(await isEmailAdmin(u.email))) {
-        router.replace('/admin/login');
-        return;
-      }
-      setUser(u);
-      setChecked(true);
+    const unsub = watchAdminAuth((u) => {
+      void (async () => {
+        if (pathname === '/admin/login') { setChecked(true); return; }
+        try {
+          if (!u?.email || !(await isEmailAdmin(u.email))) { router.replace('/admin/login'); return; }
+          setUser(u); setAccessError(''); setChecked(true);
+        } catch {
+          setUser(u);
+          setAccessError('We could not confirm administrator access with Firestore. Check that this Google email is listed in admins and that Firestore rules are current.');
+          setChecked(true);
+        }
+      })();
     });
     return () => unsub();
   }, [pathname, router]);
@@ -46,6 +48,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return <div className="flex min-h-screen items-center justify-center bg-[#f5f3ee] text-sm text-[#77766f]">Verifying your access…</div>;
   }
   if (pathname === '/admin/login') return <>{children}</>;
+  if (accessError) return <main className="flex min-h-screen items-center justify-center bg-[#f5f3ee] px-5"><section className="max-w-lg rounded-2xl border border-[#e5dfd4] bg-white p-7 text-center"><p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#9a7745]">UniVerse-City · Administration</p><h1 className="mt-2 font-serif text-3xl text-[#292e28]">Access needs attention</h1><p className="mt-3 text-sm leading-6 text-[#77766f]">{accessError}</p><p className="mt-3 text-xs text-[#77766f]">Signed in as {user?.email || 'unknown Google account'}.</p><button onClick={() => void signOutAdmin().then(() => router.replace('/admin/login'))} className="mt-5 rounded-lg bg-[#202720] px-4 py-3 text-xs font-semibold text-white">Sign out and try another account</button></section></main>;
 
   const initials = (user?.displayName || user?.email || '?')
     .split('@')[0]

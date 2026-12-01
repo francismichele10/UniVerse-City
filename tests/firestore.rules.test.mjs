@@ -32,7 +32,7 @@ beforeEach(async () => {
 });
 
 function signedIn(uid = 'student-uid-001', email = 'student@example.com') {
-  return testEnv.authenticatedContext(uid, { email }).firestore();
+  return testEnv.authenticatedContext(uid, { email, name: 'Test Student' }).firestore();
 }
 
 async function createProfile(db, uid = 'student-uid-001', username = 'student_001') {
@@ -76,7 +76,8 @@ async function createProject(db, uid = 'student-uid-001') {
     title: 'Accessible campus study planner',
     description: 'A student-built tool to help classmates plan quieter, more accessible study sessions across campus.',
     category: 'Software', authorUid: uid, authorName: 'Test Student', authorPhotoURL: null,
-    department: 'Computer Science', coverUrl: '',
+    department: 'Computer Science', coverUrl: `/api/projects/cover?projectId=${ref.id}`,
+    coverKey: `covers/${uid}/12345678-abcd-1234-abcd-123456789abc.jpg`,
     pdfKey: `submissions/${uid}/12345678-abcd-1234-abcd-123456789abc.pdf`,
     status: 'pending', endorsementCount: 0, commentCount: 0,
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
@@ -203,16 +204,14 @@ describe('Community Firestore security rules', () => {
 });
 
 describe('Project Firestore security rules', () => {
-  it('allows a profiled student to submit a pending project and read their own submission', async () => {
+  it('allows a Google-authenticated student to submit a pending project and read their own submission', async () => {
     const db = signedIn();
-    await createProfile(db);
     const project = await createProject(db);
     await assertSucceeds(getDoc(project));
   });
 
   it('keeps pending projects private from other students and unauthenticated visitors', async () => {
     const owner = signedIn();
-    await createProfile(owner);
     const project = await createProject(owner);
     await assertFails(getDoc(doc(signedIn('other-student'), 'projects', project.id)));
     await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'projects', project.id)));
@@ -220,7 +219,6 @@ describe('Project Firestore security rules', () => {
 
   it('does not allow students to approve their own projects, while admins can approve', async () => {
     const owner = signedIn();
-    await createProfile(owner);
     const project = await createProject(owner);
     await assertFails(updateDoc(project, { status: 'approved', reviewedAt: serverTimestamp(), updatedAt: serverTimestamp() }));
     const admin = signedIn('admin-uid', 'admin@example.com');
@@ -231,7 +229,6 @@ describe('Project Firestore security rules', () => {
 
   it('requires admins to give a reason when rejecting a project', async () => {
     const owner = signedIn();
-    await createProfile(owner);
     const project = await createProject(owner);
     const admin = signedIn('admin-uid', 'admin@example.com');
     await assertFails(updateDoc(doc(admin, 'projects', project.id), {
@@ -246,10 +243,8 @@ describe('Project Firestore security rules', () => {
 
   it('allows endorsements and comments only after admin approval', async () => {
     const owner = signedIn();
-    await createProfile(owner);
     const project = await createProject(owner);
     const student = signedIn('another-student', 'another@example.com');
-    await createProfile(student, 'another-student', 'another_student');
     const endorsement = doc(student, 'projects', project.id, 'endorsements', 'another-student');
     await assertFails(setDoc(endorsement, { uid: 'another-student', createdAt: serverTimestamp() }));
     const comment = doc(collection(student, 'projects', project.id, 'comments'));

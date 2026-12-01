@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1183.0",
+    "@aws-sdk/s3-request-presigner": "^3.1183.0",
     "@tiptap/react": "^2.5.0",
     "@tiptap/starter-kit": "^2.5.0",
     "emoji-picker-react": "^4.22.2",

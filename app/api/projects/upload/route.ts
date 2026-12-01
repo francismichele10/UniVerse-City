@@ -1,4 +1,5 @@
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 export const runtime = 'nodejs';
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -30,17 +31,25 @@ async function requireAdmin(request:Request,claims:Claims){
   const response=await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/admins/${encodeURIComponent(claims.email)}`,{headers:{Authorization:request.headers.get('Authorization')||''}});
   if(!response.ok)throw new Error('Administrator access is required.');
 }
-function validObjectKey(key:string){return /^submissions\/[A-Za-z0-9_-]+\/[a-f0-9-]+\.pdf$/.test(key);}
+function validPdfKey(key:string){return /^submissions\/[A-Za-z0-9_-]+\/[a-f0-9-]+\.pdf$/.test(key);}
+function validObjectKey(key:string){return validPdfKey(key)||/^covers\/[A-Za-z0-9_-]+\/[a-f0-9-]+\.(jpg|png|webp)$/.test(key);}
 
 export async function POST(request:Request){
   try{
     const claims=await verifyToken(request);if(!claims.sub)return json('Invalid sign-in token.',401);const declared=Number(request.headers.get('Content-Length')||0);
-    if(declared>MAX_BYTES)return json('PDFs must be 20 MB or smaller.',413);
-    if(request.headers.get('Content-Type')!=='application/pdf')return json('Only PDF files can be uploaded.',415);
+    if(declared>MAX_BYTES)return json('Each file must be 20 MB or smaller.',413);
+    const contentType=request.headers.get('Content-Type')||'';
+    const extension:Record<string,string>={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+    if(!extension[contentType])return json('Upload a PDF, JPG, PNG or WebP file.',415);
     const body=await request.arrayBuffer();if(!body.byteLength||body.byteLength>MAX_BYTES)return json('PDFs must be between 1 byte and 20 MB.',413);
-    if(new TextDecoder().decode(body.slice(0,5))!=='%PDF-')return json('The selected file is not a valid PDF.',415);
-    const {bucket,client}=storage(),objectKey=`submissions/${claims.sub}/${crypto.randomUUID()}.pdf`;
-    await client.send(new PutObjectCommand({Bucket:bucket,Key:objectKey,Body:new Uint8Array(body),ContentLength:body.byteLength,ContentType:'application/pdf',ContentDisposition:'attachment',Metadata:{ownerUid:claims.sub}}));
+    const bytes=new Uint8Array(body);
+    const valid=contentType==='application/pdf'?new TextDecoder().decode(bytes.slice(0,5))==='%PDF-'
+      :contentType==='image/jpeg'?bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff
+      :contentType==='image/png'?bytes[0]===0x89&&new TextDecoder().decode(bytes.slice(1,4))==='PNG'
+      :new TextDecoder().decode(bytes.slice(0,4))==='RIFF'&&new TextDecoder().decode(bytes.slice(8,12))==='WEBP';
+    if(!valid)return json('The selected file does not match its file type.',415);
+    const {bucket,client}=storage(),kind=contentType==='application/pdf'?'submissions':'covers',objectKey=`${kind}/${claims.sub}/${crypto.randomUUID()}.${extension[contentType]}`;
+    await client.send(new PutObjectCommand({Bucket:bucket,Key:objectKey,Body:bytes,ContentLength:body.byteLength,ContentType:contentType,ContentDisposition:contentType==='application/pdf'?'attachment':'inline',Metadata:{ownerUid:claims.sub}}));
     return Response.json({objectKey});
   }catch(error){const message=error instanceof Error?error.message:'Could not save the PDF.';const status=/sign in|invalid sign-in|expired/i.test(message)?401:message.includes('Vercel')?503:500;return json(message,status);}
 }
@@ -48,9 +57,9 @@ export async function POST(request:Request){
 export async function GET(request:Request){
   try{
     const claims=await verifyToken(request);await requireAdmin(request,claims);const key=new URL(request.url).searchParams.get('key')||'';
-    if(!validObjectKey(key))return json('Invalid project PDF key.',400);
-    const {bucket,client}=storage();const file=await client.send(new GetObjectCommand({Bucket:bucket,Key:key}));if(!file.Body)return json('PDF not found.',404);
-    const bytes=await file.Body.transformToByteArray();const body=new ArrayBuffer(bytes.byteLength);new Uint8Array(body).set(bytes);return new Response(body,{headers:{'Content-Type':'application/pdf','Content-Disposition':'inline; filename="project-submission.pdf"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+    if(!validPdfKey(key))return json('Invalid project PDF key.',400);
+    const {bucket,client}=storage();const url=await getSignedUrl(client,new GetObjectCommand({Bucket:bucket,Key:key,ResponseContentType:'application/pdf',ResponseContentDisposition:'inline; filename="project-submission.pdf"'}),{expiresIn:300});
+    return Response.json({url},{headers:{'Cache-Control':'private, no-store'}});
   }catch(error){const message=error instanceof Error?error.message:'Could not retrieve the PDF.';const status=message.includes('Administrator')?403:message.includes('Sign in')?401:message.includes('Vercel')?503:500;return json(message,status);}
 }
 

@@ -26,10 +26,12 @@ To give student voices a platform, ideas an audience, and stories the opportunit
 # Student Projects setup
 
 The Projects section stores submission metadata and review state in the existing
-Firebase project. PDF documents stay private in Cloudflare R2; the upload route
-accepts only authenticated Firebase users, verifies their ID token, and caps
-each file at 20 MB. Admin PDF access is checked against the existing
-`admins/{email}` Firestore documents.
+Firebase project. Student submissions use Google Authentication directly; the
+Google account name and photo appear on the card, with no Community profile
+setup step. PDF files and cover images stay private in Cloudflare R2. The upload
+route verifies Firebase ID tokens and caps each file at 20 MB. Cover images are
+served only when the matching Firestore project is visible to the requester.
+Admin access is checked against the existing `admins/{email}` Firestore documents.
 
 Before enabling submissions in Vercel:
 
@@ -38,6 +40,8 @@ Before enabling submissions in Vercel:
    `R2_SECRET_ACCESS_KEY` as environment variables. Create an R2 S3 token with
    read/write access limited to this bucket. Keep the secret key in Vercel only;
    do not commit or paste it into chat.
+   Vercel also needs `VERCEL_SUPPORT_LARGE_REQUEST_BODY=1` for 20 MB PDF
+   uploads; `vercel.json` assigns 4 GB memory only to the upload function.
 2. Deploy the updated `firestore.rules` and `firestore.indexes.json` to the
    already configured Firebase project. The rules keep pending/rejected
    submissions visible only to their author and admins; only approved projects
@@ -49,4 +53,5 @@ Before enabling submissions in Vercel:
    file contains the real settings for local development only.
 
 The UI includes clearly labeled sample cards until approved submissions exist.
-No sample project or student identity is written to Firebase.
+No sample project or student identity is written to Firebase. Endorsement,
+comment, and share controls follow the supplied card reference.

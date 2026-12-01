@@ -10,7 +10,7 @@ export type ProjectCategory = typeof PROJECT_CATEGORIES[number];
 export type Project = {
   id: string; title: string; description: string; category: ProjectCategory;
   authorUid: string; authorName: string; authorPhotoURL: string | null;
-  department: string; coverUrl: string; pdfKey?: string; status: 'pending' | 'approved' | 'rejected';
+  department: string; coverUrl: string; coverKey?: string; pdfKey?: string; status: 'pending' | 'approved' | 'rejected';
   rejectionReason?: string; endorsementCount?: number; commentCount?: number; createdAt?: { toDate?: () => Date };
 };
 
@@ -24,7 +24,9 @@ export async function getMyProjectSubmissions(uid: string) {
   return result.docs.map((item) => ({ id: item.id, ...item.data() }) as Project);
 }
 export async function createProject(data: Omit<Project, 'id' | 'status'>) {
-  return addDoc(projects, { ...data, status: 'pending', endorsementCount: 0, commentCount: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  const ref = doc(projects);
+  await setDoc(ref, { ...data, coverUrl: `/api/projects/cover?projectId=${ref.id}`, status: 'pending', endorsementCount: 0, commentCount: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  return ref;
 }
 export async function reviewProject(project: Project, action: 'approved' | 'rejected', reason: string, adminEmail: string) {
   await updateDoc(doc(db, 'projects', project.id), {
@@ -43,6 +45,6 @@ export async function getProjectComments(projectId: string) {
   const result = await getDocs(query(collection(db, 'projects', projectId, 'comments'), orderBy('createdAt', 'asc'), limit(40)));
   return result.docs.map((item) => ({ id: item.id, ...item.data() }) as ProjectComment);
 }
-export async function addProjectComment(projectId: string, uid: string, authorName: string, text: string) {
-  return addDoc(collection(db, 'projects', projectId, 'comments'), { uid, authorName, authorPhotoURL: null, text: text.trim(), createdAt: serverTimestamp() });
+export async function addProjectComment(projectId: string, uid: string, authorName: string, text: string, authorPhotoURL: string | null) {
+  return addDoc(collection(db, 'projects', projectId, 'comments'), { uid, authorName, authorPhotoURL, text: text.trim(), createdAt: serverTimestamp() });
 }

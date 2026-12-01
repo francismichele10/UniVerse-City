@@ -54,14 +54,16 @@ service cloud.firestore {
       allow read: if resource.data.status == 'approved' || isAdmin()
         || (request.auth != null && resource.data.authorUid == request.auth.uid);
       allow create: if request.auth != null
-        && exists(/databases/$(database)/documents/communityProfiles/$(request.auth.uid))
-        && request.resource.data.keys().hasOnly(['title', 'description', 'category', 'authorUid', 'authorName', 'authorPhotoURL', 'department', 'coverUrl', 'pdfKey', 'status', 'endorsementCount', 'commentCount', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['title', 'description', 'category', 'authorUid', 'authorName', 'authorPhotoURL', 'department', 'coverUrl', 'coverKey', 'pdfKey', 'status', 'endorsementCount', 'commentCount', 'createdAt', 'updatedAt'])
         && request.resource.data.authorUid == request.auth.uid
-        && request.resource.data.authorName == get(/databases/$(database)/documents/communityProfiles/$(request.auth.uid)).data.displayName
+        && request.resource.data.authorName == request.auth.token.name
+        && (request.resource.data.authorPhotoURL == null || request.resource.data.authorPhotoURL is string)
         && request.resource.data.title is string && request.resource.data.title.size() >= 4 && request.resource.data.title.size() <= 100
         && request.resource.data.description is string && request.resource.data.description.size() >= 30 && request.resource.data.description.size() <= 1200
         && request.resource.data.category in ['Electronics', 'Software', 'Energy', 'Other']
         && request.resource.data.department is string && request.resource.data.department.size() > 0 && request.resource.data.department.size() <= 100
+        && request.resource.data.coverKey is string && request.resource.data.coverKey.matches('^covers/' + request.auth.uid + '/[a-f0-9-]+\\.(jpg|png|webp)$')
+        && request.resource.data.coverUrl == '/api/projects/cover?projectId=' + projectId
         && request.resource.data.pdfKey is string && request.resource.data.pdfKey.matches('^submissions/' + request.auth.uid + '/[a-f0-9-]+\\.pdf$')
         && request.resource.data.status == 'pending'
         && request.resource.data.endorsementCount == 0 && request.resource.data.commentCount == 0
@@ -87,10 +89,10 @@ service cloud.firestore {
         allow read: if get(/databases/$(database)/documents/projects/$(projectId)).data.status == 'approved' || isAdmin();
         allow create: if request.auth != null
           && get(/databases/$(database)/documents/projects/$(projectId)).data.status == 'approved'
-          && exists(/databases/$(database)/documents/communityProfiles/$(request.auth.uid))
           && request.resource.data.keys().hasOnly(['uid', 'authorName', 'authorPhotoURL', 'text', 'createdAt'])
           && request.resource.data.uid == request.auth.uid
-          && request.resource.data.authorName == get(/databases/$(database)/documents/communityProfiles/$(request.auth.uid)).data.displayName
+          && request.resource.data.authorName == request.auth.token.name
+          && (request.resource.data.authorPhotoURL == null || request.resource.data.authorPhotoURL is string)
           && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
           && request.resource.data.createdAt is timestamp;
         allow update: if request.auth != null && resource.data.uid == request.auth.uid

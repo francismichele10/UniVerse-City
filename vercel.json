@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "app/api/projects/upload/route.ts": {
+      "memory": 4096
+    }
+  }
+}
