@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 
 export default function CopyrightNotice() {
   const [isOpen, setIsOpen] = useState(false);
@@ -15,6 +16,10 @@ export default function CopyrightNotice() {
   return (
     <>
       <footer className="px-4 pb-6 pt-8 text-center sm:px-6">
+        <div className="mb-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+          <Link href="/projects/privacy" className="text-xs font-semibold text-[#76501f] underline-offset-4 hover:underline">Privacy Policy</Link>
+          <a href="mailto:universecityhub@gmail.com" className="text-xs text-gray-500 hover:text-gray-700">Contact</a>
+        </div>
         <button
           type="button"
           onClick={() => setIsOpen(true)}
