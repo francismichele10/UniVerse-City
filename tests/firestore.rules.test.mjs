@@ -177,6 +177,21 @@ describe('Community Firestore security rules', () => {
     await assertSucceeds(deleteDoc(doc(owner, 'communityPosts', post.id)));
   });
 
+  it('allows an authenticated student to like and unlike a community post only as themselves', async () => {
+    const owner = signedIn();
+    await createProfile(owner);
+    const post = await createPost(owner);
+    const student = signedIn('liker-uid', 'liker@example.com');
+    const likeRef = doc(student, 'communityPosts', post.id, 'likes', 'liker-uid');
+
+    await assertSucceeds(setDoc(likeRef, { uid: 'liker-uid', createdAt: serverTimestamp() }));
+    await assertSucceeds(getDoc(likeRef));
+    await assertSucceeds(deleteDoc(likeRef));
+
+    const forgedLike = doc(student, 'communityPosts', post.id, 'likes', 'another-uid');
+    await assertFails(setDoc(forgedLike, { uid: 'another-uid', createdAt: serverTimestamp() }));
+  });
+
   it('allows only admins to change post moderation status and write audit logs', async () => {
     const owner = signedIn();
     await createProfile(owner);
