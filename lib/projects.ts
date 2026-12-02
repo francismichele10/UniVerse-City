@@ -118,7 +118,7 @@ export async function toggleProjectReaction(projectId: string, uid: string, reac
     return true;
   });
 }
-export type ProjectComment = { id: string; uid: string; authorName: string; text: string; createdAt?: { toDate?: () => Date } };
+export type ProjectComment = { id: string; uid: string; authorName: string; authorPhotoURL?: string | null; text: string; createdAt?: { toDate?: () => Date } };
 export async function getProjectComments(projectId: string) {
   const result = await getDocs(query(collection(db, 'projects', projectId, 'comments'), orderBy('createdAt', 'asc'), limit(40)));
   return result.docs.map((item) => ({ id: item.id, ...item.data() }) as ProjectComment);
