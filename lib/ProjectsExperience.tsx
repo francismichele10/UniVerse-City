@@ -127,10 +127,11 @@ export function ProjectsExperience() {
 
   useEffect(() => onAuthStateChanged(auth, async (current) => {
     setUser(current);
-    if (!current) { setSubmissions([]); return; }
+    if (!current) { setSubmissions([]); setShowSubmissionPopup(false); return; }
     try {
       const mine = await getMyProjectSubmissions(current.uid);
       setSubmissions(mine);
+      if (mine.some((project) => project.status === 'pending')) setShowSubmissionPopup(true);
       if (mine.some((project) => project.status === 'approved' || project.status === 'rejected')) {
         setMessage('Your project submission has been reviewed. See the decision below.');
       }
@@ -358,7 +359,7 @@ export function ProjectsExperience() {
                 </div>
                 <div className="px-3.5 pb-3 pt-3.5">
                   <h3 className="min-h-[46px] text-[16px] font-bold leading-[1.35] tracking-[-.015em] text-[#2d2e29]">{project.title}</h3>
-                  <p className="mt-1.5 line-clamp-2 min-h-[39px] text-[11px] leading-[1.55] text-[#575852]">{project.description}</p>
+                  <p className="mt-1.5 line-clamp-2 min-h-[40px] text-[13px] leading-[1.5] text-[#575852]">{project.description}</p>
                   <div className="mt-3 flex min-w-0 items-center gap-2.5 border-t border-[#efede8] pt-3">
                     {project.authorPhotoURL ? <img src={project.authorPhotoURL} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#ede7dc] text-xs font-semibold text-[#76562f]">{project.authorName.slice(0, 1)}</span>}
                     <div className="min-w-0"><p className="truncate text-[11px] font-bold text-[#343530]">{project.authorName}</p><p className="truncate text-[9px] text-[#74756f]">{project.department || 'UniVerse-City student'}</p></div>
@@ -391,18 +392,17 @@ export function ProjectsExperience() {
     </main>
 
 
-    {showSubmissionPopup && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#201a14]/55 p-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowSubmissionPopup(false); }}>
-      <section role="alertdialog" aria-modal="true" aria-labelledby="submission-success-title" aria-describedby="submission-success-description" className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-[0_24px_80px_rgba(28,20,13,.32)]">
-        <div className="h-2 bg-[#84613a]" />
-        <div className="p-6 sm:p-8">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#f3eee5] text-[#72522e]">
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          </div>
-          <p className="mt-5 text-[10px] font-bold uppercase tracking-[.18em] text-[#987343]">Submission received</p>
-          <h2 id="submission-success-title" className="mt-2 font-serif text-3xl leading-tight text-[#30271f]">Your work is waiting for approval.</h2>
-          <p id="submission-success-description" className="mt-3 text-sm leading-6 text-[#6f6a62]">The review team will check your project before it appears in Projects. You can come back to this page to see its status.</p>
-          <button autoFocus onClick={() => setShowSubmissionPopup(false)} className="mt-7 w-full rounded-lg bg-[#542a17] px-5 py-3 text-sm font-semibold text-white hover:bg-[#442214]">Got it</button>
-        </div>
+    {showSubmissionPopup && <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#211b13]/60 px-3 py-4 backdrop-blur-sm sm:px-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowSubmissionPopup(false); }}>
+      <section role="alertdialog" aria-modal="true" aria-labelledby="submission-success-title" aria-describedby="submission-success-description" className="my-auto w-full max-w-lg rounded-[26px] border border-[#d9c39d] bg-[#fffdf8] p-5 shadow-2xl sm:p-8">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#f5e9e4] text-2xl text-[#985247] sm:h-14 sm:w-14">!</div>
+        <p className="mt-4 text-center text-[10px] font-bold uppercase tracking-[.2em] text-[#a17b47]">Project status notice</p>
+        <h2 id="submission-success-title" className="mt-2 text-center font-serif text-2xl leading-tight text-[#38291c] sm:text-3xl">Your work is waiting for approval.</h2>
+        <p id="submission-success-description" className="mt-3 text-center text-sm leading-6 text-[#766b5c]">The review team will check your project before it appears publicly. We’ll show you the decision here when you return.</p>
+        {pendingSubmissions.length > 0 && <div className="mt-5 rounded-2xl border border-[#eadfce] bg-[#faf5eb] p-4">
+          <p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#9a7745]">Awaiting review</p>
+          <ul className="mt-2 space-y-2 text-sm leading-5 text-[#493a2a]">{pendingSubmissions.map((project) => <li key={project.id} className="flex items-start gap-2"><span className="mt-1 text-[#9a7745]">•</span><span>{project.title}</span></li>)}</ul>
+        </div>}
+        <button autoFocus onClick={() => setShowSubmissionPopup(false)} className="mt-6 min-h-12 w-full rounded-full bg-[#76501f] px-5 py-3 text-sm font-semibold text-white shadow-[0_4px_0_#4f3515] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#89612b] active:translate-y-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a9813f] focus-visible:ring-offset-2">Got it</button>
       </section>
     </div>}
 
