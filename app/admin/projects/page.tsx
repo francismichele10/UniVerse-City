@@ -20,6 +20,7 @@ export default function AdminProjectsPage() {
   const [editingId, setEditingId] = useState('');
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
+  const [editCategory, setEditCategory] = useState('');
   const [categories, setCategories] = useState<string[]>([]);
   const [newCategory, setNewCategory] = useState('');
   const [editingCategory, setEditingCategory] = useState('');
@@ -93,6 +94,7 @@ export default function AdminProjectsPage() {
     setEditingId(project.id);
     setEditTitle(project.title);
     setEditDescription(project.description);
+    setEditCategory(project.category);
     setError('');
   }
 
@@ -107,22 +109,22 @@ export default function AdminProjectsPage() {
       setError('Project descriptions must be between 30 and 1,200 characters.');
       return;
     }
-    if (title === project.title && description === project.description) {
+    if (title === project.title && description === project.description && editCategory === project.category) {
       setEditingId('');
       return;
     }
     setBusy(project.id);
     setError('');
     try {
-      await updateProjectContent(project.id, title, description);
-      setRows((current) => current.map((item) => item.id === project.id ? { ...item, title, description } : item));
+      await updateProjectContent(project.id, title, description, editCategory);
+      setRows((current) => current.map((item) => item.id === project.id ? { ...item, title, description, category: editCategory } : item));
       setEditingId('');
       try {
         await addDoc(collection(db, 'moderationLogs'), {
           actorEmail: auth.currentUser?.email || '',
           action: 'project_edited',
           targetUid: project.authorUid,
-          reason: `Updated the title and description for “${title}”.`,
+          reason: `Updated the title, description and category (${editCategory}) for “${title}”.`,
           createdAt: serverTimestamp(),
         });
       } catch (logError) {
@@ -253,6 +255,11 @@ export default function AdminProjectsPage() {
                 <label className="block text-xs font-semibold text-[#505149]">Project title
                   <input value={editTitle} onChange={(event) => setEditTitle(event.target.value)} minLength={4} maxLength={100} className="form-field mt-1.5" />
                   <span className="mt-1 block text-[10px] font-normal text-[#77766f]">{editTitle.length}/100 characters</span>
+                </label>
+                <label className="block text-xs font-semibold text-[#505149]">Project category
+                  <select value={editCategory} onChange={(event) => setEditCategory(event.target.value)} className="form-field mt-1.5">
+                    {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
                 </label>
                 <label className="block text-xs font-semibold text-[#505149]">Project description
                   <textarea value={editDescription} onChange={(event) => setEditDescription(event.target.value)} minLength={30} maxLength={1200} rows={5} className="form-field mt-1.5 resize-y text-sm leading-6" />
