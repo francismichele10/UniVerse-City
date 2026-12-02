@@ -1,7 +1,11 @@
 'use client';
 
-export function CommunityBackButton() {
+export function CommunityBackButton({ alwaysHome = false }: { alwaysHome?: boolean }) {
   function goBack() {
+    if (alwaysHome) {
+      window.location.assign('/');
+      return;
+    }
     const cameFromThisSite = document.referrer.startsWith(window.location.origin);
     if (cameFromThisSite && window.history.length > 1) {
       window.history.back();
