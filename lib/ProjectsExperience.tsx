@@ -26,9 +26,6 @@ function SearchIcon() {
 function HeartIcon({ filled = false }: { filled?: boolean }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20.4 8.7c0 4.1-8.4 10-8.4 10s-8.4-5.9-8.4-10A4.6 4.6 0 0 1 12 6.1a4.6 4.6 0 0 1 8.4 2.6Z"/></svg>;
 }
-function ThumbIcon({ filled = false }: { filled?: boolean }) {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 10.5 11.5 3c.7-1 2.1-.5 2.1.7v4.2h4.2a2 2 0 0 1 2 2.4l-1.4 8a2 2 0 0 1-2 1.7H8.6"/><path d="M3.5 10.5h4.8v9.6H3.5z"/></svg>;
-}
 function dateValue(project: Project) { return project.createdAt?.toDate?.().getTime() || 0; }
 function studentName(user: User) { return user.displayName?.trim() || ''; }
 
@@ -111,6 +108,7 @@ export function ProjectsExperience() {
   const [modal, setModal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reactionBusy, setReactionBusy] = useState('');
+  const [reactionError, setReactionError] = useState('');
   const [message, setMessage] = useState('');
   const [showSubmissionPopup, setShowSubmissionPopup] = useState(false);
   const [error, setError] = useState('');
@@ -235,12 +233,13 @@ export function ProjectsExperience() {
   }
 
   async function react(project: Project, kind: 'like' | 'endorse') {
-    if (!user) { setError(`Sign in with Google to ${kind === 'like' ? 'like' : 'endorse'} a project.`); return; }
+    if (!user) { setReactionError(`Sign in with Google to ${kind === 'like' ? 'like' : 'endorse'} a project.`); return; }
     const key = `${kind}-${project.id}`;
-    setReactionBusy(key); setError('');
+    setReactionBusy(key); setReactionError('');
     try { await toggleProjectReaction(project.id, user.uid, kind); }
     catch (reactionError) {
-      setError(reactionError instanceof Error ? reactionError.message : `Could not save your ${kind}. Please try again.`);
+      console.error(`Could not save project ${kind}`, reactionError);
+      setReactionError(`Your ${kind === 'like' ? 'like' : 'endorsement'} could not be saved. Please try again.`);
     } finally { setReactionBusy(''); }
   }
 
@@ -272,6 +271,7 @@ export function ProjectsExperience() {
         </section>
 
         <section className="pb-12 pt-4 sm:pt-5">
+          {reactionError && <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-[#ead3cf] bg-[#fff6f4] px-4 py-3 text-xs text-[#8e4037]">{reactionError}<button type="button" onClick={() => setReactionError('')} aria-label="Dismiss message" className="text-base leading-none">×</button></div>}
           {message && <div role="status" className="mb-4 flex items-start justify-between gap-4 rounded-lg border border-[#e8dfce] bg-[#fffaf0] px-4 py-3 text-xs leading-5 text-[#786542]">{message}<button onClick={() => setMessage('')} aria-label="Dismiss" className="text-base leading-none">×</button></div>}
           {pendingSubmissions.length > 0 && <div role="status" aria-live="polite" className="mb-5 rounded-xl border border-[#e8dfce] bg-[#fffaf0] px-5 py-4">
             <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#987343]">Awaiting approval</p>
@@ -313,7 +313,7 @@ export function ProjectsExperience() {
               </a>
               <div className="flex items-center gap-3 border-t border-[#efede8] px-3.5 py-2.5 text-[#4a4a44]">
                 <button disabled={reactionBusy === `like-${project.id}`} onClick={() => void react(project, 'like')} aria-label={`${liked.includes(project.id) ? 'Unlike' : 'Like'} ${project.title}`} aria-pressed={liked.includes(project.id)} className={`flex h-9 items-center gap-1.5 rounded-full px-1.5 text-[12px] font-semibold transition-colors disabled:opacity-50 ${liked.includes(project.id) ? 'text-[#a33d39]' : 'text-[#55564f] hover:text-[#a33d39]'}`}><HeartIcon filled={liked.includes(project.id)} /><span>{project.likeCount || 0}</span></button>
-                <button disabled={reactionBusy === `endorse-${project.id}`} onClick={() => void react(project, 'endorse')} aria-label={`${endorsed.includes(project.id) ? 'Remove endorsement from' : 'Endorse'} ${project.title}`} aria-pressed={endorsed.includes(project.id)} className={`ml-auto flex h-9 items-center gap-2 rounded-full border px-3 text-[11px] font-semibold transition-colors disabled:opacity-50 ${endorsed.includes(project.id) ? 'border-[#8a6a45] bg-[#f5f0e8] text-[#684c2d]' : 'border-[#ddd8cf] bg-white text-[#55564f] hover:bg-[#f8f6f2]'}`}><ThumbIcon filled={endorsed.includes(project.id)} /><span>Endorse</span><span>{project.endorsementCount || 0}</span></button>
+                <button disabled={reactionBusy === `endorse-${project.id}`} onClick={() => void react(project, 'endorse')} aria-label={`${endorsed.includes(project.id) ? 'Remove endorsement from' : 'Endorse'} ${project.title}`} aria-pressed={endorsed.includes(project.id)} className={`ml-auto flex h-9 items-center gap-2 rounded-full border px-3 text-[11px] font-semibold transition-colors disabled:opacity-50 ${endorsed.includes(project.id) ? 'border-[#8a6a45] bg-[#f5f0e8] text-[#684c2d]' : 'border-[#ddd8cf] bg-white text-[#55564f] hover:bg-[#f8f6f2]'}`}><span>Endorse</span><span>{project.endorsementCount || 0}</span></button>
               </div>
             </article>)}
           </div> : <div className="mt-4 rounded-xl border border-[#e8e5df] bg-white px-5 py-10 text-center">
@@ -361,3 +361,4 @@ export function ProjectsExperience() {
     </section></div>}
   </>;
 }
+
