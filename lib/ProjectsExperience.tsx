@@ -239,7 +239,10 @@ export function ProjectsExperience() {
     try { await toggleProjectReaction(project.id, user.uid, kind); }
     catch (reactionError) {
       console.error(`Could not save project ${kind}`, reactionError);
-      setReactionError(`Your ${kind === 'like' ? 'like' : 'endorsement'} could not be saved. Please try again.`);
+      const code = typeof reactionError === 'object' && reactionError && 'code' in reactionError
+        ? String(reactionError.code).replace(/^firestore\//, '')
+        : '';
+      setReactionError(`Your ${kind === 'like' ? 'like' : 'endorsement'} could not be saved. Please try again.${code ? ` (${code})` : ''}`);
     } finally { setReactionBusy(''); }
   }
 
