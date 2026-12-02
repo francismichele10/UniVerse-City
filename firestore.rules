@@ -82,7 +82,14 @@ service cloud.firestore {
         && (request.resource.data.authorPhotoURL == null || request.resource.data.authorPhotoURL is string)
         && request.resource.data.title is string && request.resource.data.title.size() >= 4 && request.resource.data.title.size() <= 100
         && request.resource.data.description is string && request.resource.data.description.size() >= 30 && request.resource.data.description.size() <= 1200
-        && request.resource.data.category in ['Electronics', 'Software', 'Energy', 'Other']
+        && request.resource.data.category is string
+        && request.resource.data.category.size() > 0
+        && request.resource.data.category.size() <= 40
+        && ((exists(/databases/$(database)/documents/settings/projectCategories)
+            && get(/databases/$(database)/documents/settings/projectCategories).data.categories is list
+            && request.resource.data.category in get(/databases/$(database)/documents/settings/projectCategories).data.categories)
+          || (!exists(/databases/$(database)/documents/settings/projectCategories)
+            && request.resource.data.category in ['Electronics', 'Software', 'Energy', 'Other', 'Others']))
         && request.resource.data.department is string && request.resource.data.department.size() > 0 && request.resource.data.department.size() <= 100
         && request.resource.data.coverKey is string && request.resource.data.coverKey.matches('^covers/' + request.auth.uid + '/[a-f0-9-]+\\.(jpg|png|webp)$')
         && request.resource.data.coverUrl == '/api/projects/cover?projectId=' + projectId
