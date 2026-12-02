@@ -235,10 +235,10 @@ export default async function HomePage() {
                   </p>
 
                   <a
-                    href="mailto:submit@universecityhub.com"
+                    href="mailto:universecityhub@gmail.com"
                     className="mt-2 inline-block max-w-full break-all font-serif text-xl text-navy underline decoration-brass underline-offset-4 transition-opacity hover:opacity-70 sm:text-2xl"
                   >
-                    submit@universecityhub.com
+                    universecityhub@gmail.com
                   </a>
                 </div>
 
