@@ -82,10 +82,11 @@ export async function reviewProject(project: Project, action: 'approved' | 'reje
     reviewedBy: adminEmail, reviewedAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });
 }
-export async function updateProjectContent(projectId: string, title: string, description: string) {
+export async function updateProjectContent(projectId: string, title: string, description: string, category: string) {
   await updateDoc(doc(db, 'projects', projectId), {
     title: title.trim(),
     description: description.trim(),
+    category: category.trim(),
     updatedAt: serverTimestamp(),
   });
 }
