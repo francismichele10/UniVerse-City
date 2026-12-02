@@ -70,12 +70,12 @@ async function createComment(db, uid = 'student-uid-001', postId = 'post-001') {
   return ref;
 }
 
-async function createProject(db, uid = 'student-uid-001') {
+async function createProject(db, uid = 'student-uid-001', category = 'Software') {
   const ref = doc(collection(db, 'projects'));
   await setDoc(ref, {
     title: 'Accessible campus study planner',
     description: 'A student-built tool to help classmates plan quieter, more accessible study sessions across campus.',
-    category: 'Software', authorUid: uid, authorName: 'Test Student', authorPhotoURL: null,
+    category, authorUid: uid, authorName: 'Test Student', authorPhotoURL: null,
     department: 'Computer Science', coverUrl: `/api/projects/cover?projectId=${ref.id}`,
     coverKey: `covers/${uid}/12345678-abcd-1234-abcd-123456789abc.jpg`,
     pdfKey: `submissions/${uid}/12345678-abcd-1234-abcd-123456789abc.pdf`,
@@ -204,6 +204,20 @@ describe('Community Firestore security rules', () => {
 });
 
 describe('Project Firestore security rules', () => {
+  it('allows admins to manage project categories and restricts submissions to the active categories', async () => {
+    const admin = signedIn('admin-uid', 'admin@example.com');
+    await assertSucceeds(setDoc(doc(admin, 'settings', 'projectCategories'), {
+      categories: ['Software', 'Energy', 'Robotics'], updatedAt: serverTimestamp(),
+    }));
+    const student = signedIn();
+    const accepted = await createProject(student, 'student-uid-001', 'Robotics');
+    await assertSucceeds(getDoc(accepted));
+    await assertFails(createProject(student, 'student-uid-001', 'Other'));
+    await assertFails(setDoc(doc(student, 'settings', 'projectCategories'), {
+      categories: ['Student-controlled'], updatedAt: serverTimestamp(),
+    }));
+  });
+
   it('allows a Google-authenticated student to submit a pending project and read their own submission', async () => {
     const db = signedIn();
     const project = await createProject(db);
