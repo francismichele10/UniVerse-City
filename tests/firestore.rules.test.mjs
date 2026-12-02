@@ -79,7 +79,7 @@ async function createProject(db, uid = 'student-uid-001') {
     department: 'Computer Science', coverUrl: `/api/projects/cover?projectId=${ref.id}`,
     coverKey: `covers/${uid}/12345678-abcd-1234-abcd-123456789abc.jpg`,
     pdfKey: `submissions/${uid}/12345678-abcd-1234-abcd-123456789abc.pdf`,
-    status: 'pending', endorsementCount: 0, commentCount: 0,
+    status: 'pending', likeCount: 0, endorsementCount: 0, commentCount: 0,
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });
   return ref;
@@ -227,6 +227,34 @@ describe('Project Firestore security rules', () => {
     }));
   });
 
+  it('allows approved-project likes only when the matching counter changes atomically', async () => {
+    const owner = signedIn();
+    const project = await createProject(owner);
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), 'projects', project.id), { status: 'approved' });
+    });
+    const student = signedIn('liker-uid', 'liker@example.com');
+    const projectRef = doc(student, 'projects', project.id);
+    const likeRef = doc(student, 'projects', project.id, 'likes', 'liker-uid');
+    await assertFails(setDoc(likeRef, { uid: 'liker-uid', createdAt: serverTimestamp() }));
+    await assertFails(updateDoc(projectRef, { likeCount: 1 }));
+
+    const likeBatch = writeBatch(student);
+    likeBatch.set(likeRef, { uid: 'liker-uid', createdAt: serverTimestamp() });
+    likeBatch.update(projectRef, { likeCount: 1 });
+    await assertSucceeds(likeBatch.commit());
+    assert.equal((await getDoc(projectRef)).data().likeCount, 1);
+    await assertSucceeds(getDoc(likeRef));
+    await assertFails(getDoc(doc(signedIn('another-uid'), 'projects', project.id, 'likes', 'liker-uid')));
+
+    const unlikeBatch = writeBatch(student);
+    unlikeBatch.delete(likeRef);
+    unlikeBatch.update(projectRef, { likeCount: 0 });
+    await assertSucceeds(unlikeBatch.commit());
+    assert.equal((await getDoc(projectRef)).data().likeCount, 0);
+    await assertFails(updateDoc(projectRef, { likeCount: 1 }));
+  });
+
   it('requires admins to give a reason when rejecting a project', async () => {
     const owner = signedIn();
     const project = await createProject(owner);
@@ -252,7 +280,10 @@ describe('Project Firestore security rules', () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       await updateDoc(doc(context.firestore(), 'projects', project.id), { status: 'approved' });
     });
-    await assertSucceeds(setDoc(endorsement, { uid: 'another-student', createdAt: serverTimestamp() }));
+    const endorsementBatch = writeBatch(student);
+    endorsementBatch.set(endorsement, { uid: 'another-student', createdAt: serverTimestamp() });
+    endorsementBatch.update(doc(student, 'projects', project.id), { endorsementCount: 1 });
+    await assertSucceeds(endorsementBatch.commit());
     await assertSucceeds(setDoc(comment, { uid: 'another-student', authorName: 'Test Student', authorPhotoURL: null, text: 'Nice idea', createdAt: serverTimestamp() }));
   });
 });

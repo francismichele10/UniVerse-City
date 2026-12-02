@@ -2,23 +2,19 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, doc, getDocs, query, where } from 'firebase/firestore/lite';
 import { auth } from '@/lib/firebaseAuth';
-import { db } from '@/lib/firebase';
 import { CommunityBackButton } from '@/lib/CommunityBackButton';
 import { signInReader, signOutReader } from '@/lib/readerAuth';
 import { ProjectCover } from '@/lib/ProjectCover';
 import {
-  addProjectComment,
   createProject,
-  getApprovedProjects,
   getMyProjectSubmissions,
-  getProjectComments,
   PROJECT_CATEGORIES,
-  toggleEndorsement,
+  subscribeApprovedProjects,
+  subscribeProjectReaction,
+  toggleProjectReaction,
   type Project,
   type ProjectCategory,
-  type ProjectComment,
 } from '@/lib/projects';
 
 const filters = ['All Projects', ...PROJECT_CATEGORIES];
@@ -30,11 +26,8 @@ function SearchIcon() {
 function HeartIcon({ filled = false }: { filled?: boolean }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20.4 8.7c0 4.1-8.4 10-8.4 10s-8.4-5.9-8.4-10A4.6 4.6 0 0 1 12 6.1a4.6 4.6 0 0 1 8.4 2.6Z"/></svg>;
 }
-function CommentIcon() {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11.4a7.4 7.4 0 0 1-7.8 7.4 8 8 0 0 1-3.2-.7L4 20l1.4-4a7 7 0 0 1-.8-3.3 7.5 7.5 0 0 1 7.8-7.4 7.4 7.4 0 0 1 7.6 6.1Z"/></svg>;
-}
-function ShareIcon() {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 5h5v5M19 5l-8.5 8.5"/><path d="M18 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>;
+function ThumbIcon({ filled = false }: { filled?: boolean }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 10.5 11.5 3c.7-1 2.1-.5 2.1.7v4.2h4.2a2 2 0 0 1 2 2.4l-1.4 8a2 2 0 0 1-2 1.7H8.6"/><path d="M3.5 10.5h4.8v9.6H3.5z"/></svg>;
 }
 function dateValue(project: Project) { return project.createdAt?.toDate?.().getTime() || 0; }
 function studentName(user: User) { return user.displayName?.trim() || ''; }
@@ -116,14 +109,14 @@ export function ProjectsExperience() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState(false);
-  const [commentsFor, setCommentsFor] = useState<Project | null>(null);
-  const [comments, setComments] = useState<ProjectComment[]>([]);
-  const [commentDraft, setCommentDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reactionBusy, setReactionBusy] = useState('');
   const [message, setMessage] = useState('');
   const [showSubmissionPopup, setShowSubmissionPopup] = useState(false);
   const [error, setError] = useState('');
+  const [liked, setLiked] = useState<string[]>([]);
   const [endorsed, setEndorsed] = useState<string[]>([]);
+  const [projectReloadKey, setProjectReloadKey] = useState(0);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<ProjectCategory>('Software');
@@ -144,28 +137,34 @@ export function ProjectsExperience() {
     } catch { setSubmissions([]); }
   }), []);
 
-  const loadProjects = useCallback(async () => {
-    setProjectsLoading(true);
-    setProjectsError('');
-    try { setItems(await getApprovedProjects()); }
-    catch (loadError) {
-      console.error('Could not load approved projects', loadError);
-      setProjectsError('Projects could not load right now. Please try again shortly.');
-    } finally { setProjectsLoading(false); }
+  const loadProjects = useCallback(() => {
+    setProjectReloadKey((current) => current + 1);
   }, []);
 
-  useEffect(() => { void loadProjects(); }, [loadProjects]);
-
   useEffect(() => {
-    if (!user) { setEndorsed([]); return; }
-    void getDocs(query(collection(db, 'projects'), where('status', '==', 'approved'))).then(async (snapshot) => {
-      const ids = await Promise.all(snapshot.docs.map(async (project) => {
-        const own = await getDocs(query(collection(db, 'projects', project.id, 'endorsements'), where('uid', '==', user.uid)));
-        return own.empty ? '' : project.id;
-      }));
-      setEndorsed(ids.filter(Boolean));
-    }).catch(() => setEndorsed([]));
-  }, [user]);
+    setProjectsLoading(true);
+    setProjectsError('');
+    let active = true;
+    let unsubscribe = () => {};
+    void subscribeApprovedProjects((rows) => {
+      if (!active) return;
+      setItems(rows);
+      setProjectsError('');
+      setProjectsLoading(false);
+    }, (loadError) => {
+      if (!active) return;
+      console.error('Could not load approved projects', loadError);
+      setProjectsError('Projects could not load right now. Please try again shortly.');
+      setProjectsLoading(false);
+    }).then((stop) => { if (active) unsubscribe = stop; else stop(); })
+      .catch((loadError) => {
+        if (!active) return;
+        console.error('Could not connect to the live project feed', loadError);
+        setProjectsError('Projects could not load right now. Please try again shortly.');
+        setProjectsLoading(false);
+      });
+    return () => { active = false; unsubscribe(); };
+  }, [projectReloadKey]);
 
   useEffect(() => {
     if (!cover) { setCoverPreview(''); return; }
@@ -177,16 +176,37 @@ export function ProjectsExperience() {
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
     return items.filter((project) => (filter === 'All Projects' || project.category === filter)
-      && (!term || `${project.title} ${project.description} ${project.authorName} ${project.department}`.toLowerCase().includes(term)))
+      && (!term || project.title.toLowerCase().includes(term)))
       .slice()
       .sort((a, b) => sort === 'Most Liked'
-        ? (b.endorsementCount || 0) - (a.endorsementCount || 0)
-        : sort === 'Latest' ? dateValue(b) - dateValue(a) : (b.commentCount || 0) - (a.commentCount || 0));
+        ? (b.likeCount || 0) - (a.likeCount || 0)
+        : sort === 'Latest' ? dateValue(b) - dateValue(a) : (b.endorsementCount || 0) - (a.endorsementCount || 0));
   }, [items, filter, sort, search]);
   const pageSize = 9;
   const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
-  const shown = visible.slice((page - 1) * pageSize, page * pageSize);
+  const shown = useMemo(() => visible.slice((page - 1) * pageSize, page * pageSize), [visible, page]);
   const pendingSubmissions = submissions.filter((project) => project.status === 'pending');
+
+  useEffect(() => {
+    if (!user) { setLiked([]); setEndorsed([]); return; }
+    setLiked([]); setEndorsed([]);
+    let active = true;
+    const unsubscribe: Array<() => void> = [];
+    const updateState = (setter: typeof setLiked, projectId: string, isActive: boolean) => {
+      if (!active) return;
+      setter((current) => isActive
+        ? current.includes(projectId) ? current : [...current, projectId]
+        : current.filter((id) => id !== projectId));
+    };
+    for (const project of shown) {
+      for (const [kind, setter] of [['like', setLiked], ['endorse', setEndorsed]] as const) {
+        void subscribeProjectReaction(project.id, user.uid, kind, (isActive) => updateState(setter, project.id, isActive))
+          .then((stop) => { if (active) unsubscribe.push(stop); else stop(); })
+          .catch((reactionError) => console.error(`Could not watch project ${kind} state`, reactionError));
+      }
+    }
+    return () => { active = false; unsubscribe.forEach((stop) => stop()); };
+  }, [shown, user]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -214,33 +234,14 @@ export function ProjectsExperience() {
     } finally { setBusy(false); }
   }
 
-  async function endorse(project: Project) {
-    if (!user) { setError('Sign in with Google to endorse a project.'); return; }
-    const active = endorsed.includes(project.id);
-    setEndorsed(active ? endorsed.filter((id) => id !== project.id) : [...endorsed, project.id]);
-    setItems((current) => current.map((item) => item.id === project.id ? { ...item, endorsementCount: Math.max(0, (item.endorsementCount || 0) + (active ? -1 : 1)) } : item));
-    try { await toggleEndorsement(project.id, user.uid, active); }
-    catch {
-      setEndorsed(active ? [...endorsed, project.id] : endorsed.filter((id) => id !== project.id));
-      setError('Could not save that endorsement. Please try again.');
-    }
-  }
-
-  async function openComments(project: Project) {
-    setCommentsFor(project); setCommentDraft(''); setError('');
-    try { setComments(await getProjectComments(project.id)); } catch { setComments([]); }
-  }
-
-  async function postComment() {
-    if (!user) { setError('Sign in with Google to comment on a project.'); return; }
-    if (!studentName(user)) { setError('Add a display name to your Google account before commenting.'); return; }
-    if (!commentDraft.trim() || !commentsFor) return;
-    setBusy(true); setError('');
-    try {
-      await addProjectComment(commentsFor.id, user.uid, studentName(user), commentDraft, user.photoURL);
-      setCommentDraft(''); setComments(await getProjectComments(commentsFor.id));
-    } catch (commentError) { setError(commentError instanceof Error ? commentError.message : 'Could not post this comment.'); }
-    finally { setBusy(false); }
+  async function react(project: Project, kind: 'like' | 'endorse') {
+    if (!user) { setError(`Sign in with Google to ${kind === 'like' ? 'like' : 'endorse'} a project.`); return; }
+    const key = `${kind}-${project.id}`;
+    setReactionBusy(key); setError('');
+    try { await toggleProjectReaction(project.id, user.uid, kind); }
+    catch (reactionError) {
+      setError(reactionError instanceof Error ? reactionError.message : `Could not save your ${kind}. Please try again.`);
+    } finally { setReactionBusy(''); }
   }
 
   return <>
@@ -295,22 +296,24 @@ export function ProjectsExperience() {
           <div className="mt-5 flex items-end justify-between"><h2 className="text-lg font-bold tracking-[-.02em] text-[#33342f]">Featured Projects</h2><span className="text-[11px] text-[#7a7b75]">{visible.length} projects</span></div>
           {shown.length > 0 ? <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {shown.map((project) => <article key={project.id} className="overflow-hidden rounded-xl border border-[#e8e5df] bg-white shadow-[0_2px_7px_rgba(35,31,25,.06)]">
-              <div className="relative aspect-[1.68] overflow-hidden bg-[#e8e2d7]">
-                <ProjectCover src={project.coverUrl || '/projects-hero.jpg'} alt="" className="h-full w-full object-cover" />
-                <span className="absolute left-3 top-3 rounded-full bg-[#572e1b] px-2.5 py-1 text-[9px] font-bold text-white">{project.category}</span>
-              </div>
-              <div className="px-3.5 pb-3 pt-3.5">
-                <h3 className="min-h-[46px] text-[16px] font-bold leading-[1.35] tracking-[-.015em] text-[#2d2e29]">{project.title}</h3>
-                <p className="mt-1.5 line-clamp-2 min-h-[39px] text-[11px] leading-[1.55] text-[#575852]">{project.description}</p>
-                <div className="mt-3 flex min-w-0 items-center gap-2.5 border-t border-[#efede8] pt-3">
-                  {project.authorPhotoURL ? <img src={project.authorPhotoURL} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#ede7dc] text-xs font-semibold text-[#76562f]">{project.authorName.slice(0, 1)}</span>}
-                  <div className="min-w-0"><p className="truncate text-[11px] font-bold text-[#343530]">{project.authorName}</p><p className="truncate text-[9px] text-[#74756f]">{project.department || 'UniVerse-City student'}</p></div>
+              <a href={`/api/projects/pdf?projectId=${encodeURIComponent(project.id)}`} target="_blank" rel="noopener noreferrer" aria-label={`Open ${project.title} project PDF`} className="group block outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#76562f]">
+                <div className="relative aspect-[1.68] overflow-hidden bg-[#e8e2d7]">
+                  <ProjectCover src={project.coverUrl || '/projects-hero.jpg'} alt="" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+                  <span className="absolute left-3 top-3 rounded-full bg-[#572e1b] px-2.5 py-1 text-[9px] font-bold text-white">{project.category}</span>
+                  <span className="absolute bottom-3 right-3 rounded-full bg-white/95 px-3 py-1.5 text-[10px] font-semibold text-[#49301f] shadow-sm">Open project PDF ↗</span>
                 </div>
-                <div className="mt-3 flex items-center gap-2 border-t border-[#efede8] pt-2.5 text-[#4a4a44]">
-                  <button onClick={() => void endorse(project)} aria-label={`${endorsed.includes(project.id) ? 'Remove endorsement' : 'Endorse'} ${project.title}`} aria-pressed={endorsed.includes(project.id)} className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold ${endorsed.includes(project.id) ? 'bg-[#f3e6d8] text-[#8d3f25]' : 'bg-[#f5f1e9] text-[#55331f] hover:bg-[#eee6d8]'}`}><HeartIcon filled={endorsed.includes(project.id)} /><span>{project.endorsementCount || 0}</span></button>
-                  <button onClick={() => void openComments(project)} aria-label={`View ${project.commentCount || 0} comments on ${project.title}`} className="flex h-8 items-center gap-1.5 rounded-full px-2 text-[11px] font-medium hover:bg-[#f5f3ef]"><CommentIcon /><span>{project.commentCount || 0}</span></button>
-                  <button onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/projects`); setMessage('Projects link copied.'); }} className="ml-auto flex h-8 items-center gap-1.5 rounded-full px-2 text-[11px] font-medium hover:bg-[#f5f3ef]"><ShareIcon /><span>Share</span></button>
+                <div className="px-3.5 pb-3 pt-3.5">
+                  <h3 className="min-h-[46px] text-[16px] font-bold leading-[1.35] tracking-[-.015em] text-[#2d2e29]">{project.title}</h3>
+                  <p className="mt-1.5 line-clamp-2 min-h-[39px] text-[11px] leading-[1.55] text-[#575852]">{project.description}</p>
+                  <div className="mt-3 flex min-w-0 items-center gap-2.5 border-t border-[#efede8] pt-3">
+                    {project.authorPhotoURL ? <img src={project.authorPhotoURL} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#ede7dc] text-xs font-semibold text-[#76562f]">{project.authorName.slice(0, 1)}</span>}
+                    <div className="min-w-0"><p className="truncate text-[11px] font-bold text-[#343530]">{project.authorName}</p><p className="truncate text-[9px] text-[#74756f]">{project.department || 'UniVerse-City student'}</p></div>
+                  </div>
                 </div>
+              </a>
+              <div className="flex items-center gap-3 border-t border-[#efede8] px-3.5 py-2.5 text-[#4a4a44]">
+                <button disabled={reactionBusy === `like-${project.id}`} onClick={() => void react(project, 'like')} aria-label={`${liked.includes(project.id) ? 'Unlike' : 'Like'} ${project.title}`} aria-pressed={liked.includes(project.id)} className={`flex h-9 items-center gap-1.5 rounded-full px-1.5 text-[12px] font-semibold transition-colors disabled:opacity-50 ${liked.includes(project.id) ? 'text-[#a33d39]' : 'text-[#55564f] hover:text-[#a33d39]'}`}><HeartIcon filled={liked.includes(project.id)} /><span>{project.likeCount || 0}</span></button>
+                <button disabled={reactionBusy === `endorse-${project.id}`} onClick={() => void react(project, 'endorse')} aria-label={`${endorsed.includes(project.id) ? 'Remove endorsement from' : 'Endorse'} ${project.title}`} aria-pressed={endorsed.includes(project.id)} className={`ml-auto flex h-9 items-center gap-2 rounded-full border px-3 text-[11px] font-semibold transition-colors disabled:opacity-50 ${endorsed.includes(project.id) ? 'border-[#8a6a45] bg-[#f5f0e8] text-[#684c2d]' : 'border-[#ddd8cf] bg-white text-[#55564f] hover:bg-[#f8f6f2]'}`}><ThumbIcon filled={endorsed.includes(project.id)} /><span>Endorse</span><span>{project.endorsementCount || 0}</span></button>
               </div>
             </article>)}
           </div> : <div className="mt-4 rounded-xl border border-[#e8e5df] bg-white px-5 py-10 text-center">

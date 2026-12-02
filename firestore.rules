@@ -51,10 +51,32 @@ service cloud.firestore {
     // Project submissions remain private to their student and administrators
     // until reviewed. Only approved projects can be read by the public.
     match /projects/{projectId} {
+      function validLikeCountUpdate() {
+        let reactionPath = /databases/$(database)/documents/projects/$(projectId)/likes/$(request.auth.uid);
+        let previousCount = 'likeCount' in resource.data ? resource.data.likeCount : 0;
+        return resource.data.status == 'approved'
+          && previousCount is int
+          && request.resource.data.keys().hasAll(['likeCount'])
+          && request.resource.data.likeCount is int
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount'])
+          && ((request.resource.data.likeCount == previousCount + 1 && !exists(reactionPath) && existsAfter(reactionPath))
+            || (request.resource.data.likeCount == (previousCount > 0 ? previousCount - 1 : 0) && exists(reactionPath) && !existsAfter(reactionPath)));
+      }
+      function validEndorsementCountUpdate() {
+        let reactionPath = /databases/$(database)/documents/projects/$(projectId)/endorsements/$(request.auth.uid);
+        let previousCount = 'endorsementCount' in resource.data ? resource.data.endorsementCount : 0;
+        return resource.data.status == 'approved'
+          && previousCount is int
+          && request.resource.data.keys().hasAll(['endorsementCount'])
+          && request.resource.data.endorsementCount is int
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['endorsementCount'])
+          && ((request.resource.data.endorsementCount == previousCount + 1 && !exists(reactionPath) && existsAfter(reactionPath))
+            || (request.resource.data.endorsementCount == (previousCount > 0 ? previousCount - 1 : 0) && exists(reactionPath) && !existsAfter(reactionPath)));
+      }
       allow read: if resource.data.status == 'approved' || isAdmin()
         || (request.auth != null && resource.data.authorUid == request.auth.uid);
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['title', 'description', 'category', 'authorUid', 'authorName', 'authorPhotoURL', 'department', 'coverUrl', 'coverKey', 'pdfKey', 'status', 'endorsementCount', 'commentCount', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['title', 'description', 'category', 'authorUid', 'authorName', 'authorPhotoURL', 'department', 'coverUrl', 'coverKey', 'pdfKey', 'status', 'likeCount', 'endorsementCount', 'commentCount', 'createdAt', 'updatedAt'])
         && request.resource.data.authorUid == request.auth.uid
         && request.resource.data.authorName == request.auth.token.name
         && (request.resource.data.authorPhotoURL == null || request.resource.data.authorPhotoURL is string)
@@ -66,23 +88,52 @@ service cloud.firestore {
         && request.resource.data.coverUrl == '/api/projects/cover?projectId=' + projectId
         && request.resource.data.pdfKey is string && request.resource.data.pdfKey.matches('^submissions/' + request.auth.uid + '/[a-f0-9-]+\\.pdf$')
         && request.resource.data.status == 'pending'
+        && (!('likeCount' in request.resource.data) || request.resource.data.likeCount == 0)
         && request.resource.data.endorsementCount == 0 && request.resource.data.commentCount == 0
         && request.resource.data.createdAt is timestamp && request.resource.data.updatedAt is timestamp;
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'rejectionReason', 'reviewedBy', 'reviewedAt', 'updatedAt'])
         && resource.data.status == 'pending'
         && request.resource.data.status in ['approved', 'rejected']
-        && (request.resource.data.status != 'rejected' || (request.resource.data.rejectionReason is string && request.resource.data.rejectionReason.size() > 0 && request.resource.data.rejectionReason.size() <= 500));
+        && (request.resource.data.status != 'rejected' || (request.resource.data.rejectionReason is string && request.resource.data.rejectionReason.size() > 0 && request.resource.data.rejectionReason.size() <= 500))
+        || (request.auth != null && validLikeCountUpdate())
+        || (request.auth != null && validEndorsementCountUpdate());
       allow delete: if isAdmin();
 
+      match /likes/{uid} {
+        function parentProject() {
+          return /databases/$(database)/documents/projects/$(projectId);
+        }
+        allow read: if (request.auth != null && request.auth.uid == uid) || isAdmin();
+        allow create: if request.auth != null && request.auth.uid == uid
+          && get(parentProject()).data.status == 'approved'
+          && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+          && request.resource.data.uid == uid && request.resource.data.createdAt is timestamp
+          && !exists(/databases/$(database)/documents/projects/$(projectId)/likes/$(uid))
+          && getAfter(parentProject()).data.likeCount == ((('likeCount' in get(parentProject()).data) ? get(parentProject()).data.likeCount : 0) + 1);
+        allow update: if false;
+        allow delete: if request.auth != null && request.auth.uid == uid
+          && get(parentProject()).data.status == 'approved'
+          && exists(/databases/$(database)/documents/projects/$(projectId)/likes/$(uid))
+          && getAfter(parentProject()).data.likeCount == (('likeCount' in get(parentProject()).data && get(parentProject()).data.likeCount > 0) ? get(parentProject()).data.likeCount - 1 : 0);
+      }
+
       match /endorsements/{uid} {
-        allow read: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin();
+        allow read: if (request.auth != null && request.auth.uid == uid) || isAdmin();
         allow create: if request.auth != null && request.auth.uid == uid
           && get(/databases/$(database)/documents/projects/$(projectId)).data.status == 'approved'
           && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
-          && request.resource.data.uid == uid && request.resource.data.createdAt is timestamp;
+          && request.resource.data.uid == uid && request.resource.data.createdAt is timestamp
+          && !exists(/databases/$(database)/documents/projects/$(projectId)/endorsements/$(uid))
+          && getAfter(/databases/$(database)/documents/projects/$(projectId)).data.endorsementCount
+            == ((('endorsementCount' in get(/databases/$(database)/documents/projects/$(projectId)).data) ? get(/databases/$(database)/documents/projects/$(projectId)).data.endorsementCount : 0) + 1);
         allow update: if false;
-        allow delete: if request.auth != null && (request.auth.uid == uid || isAdmin());
+        allow delete: if (request.auth != null && request.auth.uid == uid
+            && get(/databases/$(database)/documents/projects/$(projectId)).data.status == 'approved'
+            && exists(/databases/$(database)/documents/projects/$(projectId)/endorsements/$(uid))
+            && getAfter(/databases/$(database)/documents/projects/$(projectId)).data.endorsementCount
+              == (('endorsementCount' in get(/databases/$(database)/documents/projects/$(projectId)).data && get(/databases/$(database)/documents/projects/$(projectId)).data.endorsementCount > 0) ? get(/databases/$(database)/documents/projects/$(projectId)).data.endorsementCount - 1 : 0)
+          || isAdmin());
       }
 
       match /comments/{commentId} {
