@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { CommunityBackButton } from '@/lib/CommunityBackButton';
 import type { Metadata } from 'next';
 import { CommunityGate } from '@/lib/CommunityGate';
+import { SiteAccountButton } from '@/lib/SiteAccountButton';
 
 export const metadata: Metadata = {
   title: 'Community | UniVerse-City',
@@ -29,9 +30,12 @@ export default function CommunityPage() {
               <span className="community-brand-subtitle">STUDENT COMMUNITY</span>
             </span>
           </Link>
-          <div className="ml-auto hidden items-center gap-2 text-xs font-medium text-slate-500 sm:flex">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            A place to build ideas together
+          <div className="ml-auto flex items-center gap-3">
+            <div className="hidden items-center gap-2 text-xs font-medium text-slate-500 sm:flex">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              A place to build ideas together
+            </div>
+            <SiteAccountButton />
           </div>
         </div>
       </header>
