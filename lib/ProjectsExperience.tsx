@@ -10,6 +10,7 @@ import {
   createProject,
   getMyProjectSubmissions,
   PROJECT_CATEGORIES,
+  getProjectCategories,
   subscribeApprovedProjects,
   subscribeProjectReaction,
   toggleProjectReaction,
@@ -17,7 +18,6 @@ import {
   type ProjectCategory,
 } from '@/lib/projects';
 
-const filters = ['All Projects', ...PROJECT_CATEGORIES];
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
 function SearchIcon() {
@@ -101,6 +101,7 @@ export function ProjectsExperience() {
   const [projectsError, setProjectsError] = useState('');
   const [user, setUser] = useState<User | null>(null);
   const [submissions, setSubmissions] = useState<Project[]>([]);
+  const [categories, setCategories] = useState<string[]>([...PROJECT_CATEGORIES]);
   const [filter, setFilter] = useState('All Projects');
   const [sort, setSort] = useState('Most Liked');
   const [search, setSearch] = useState('');
@@ -109,8 +110,6 @@ export function ProjectsExperience() {
   const [busy, setBusy] = useState(false);
   const [reactionBusy, setReactionBusy] = useState<Set<string>>(() => new Set());
   const [reactionError, setReactionError] = useState('');
-  const [message, setMessage] = useState('');
-  const [showSubmissionPopup, setShowSubmissionPopup] = useState(false);
   const [error, setError] = useState('');
   const [liked, setLiked] = useState<string[]>([]);
   const [endorsed, setEndorsed] = useState<string[]>([]);
@@ -119,7 +118,7 @@ export function ProjectsExperience() {
   const [projectReloadKey, setProjectReloadKey] = useState(0);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<ProjectCategory>('Software');
+  const [category, setCategory] = useState<ProjectCategory>(PROJECT_CATEGORIES[0]);
   const [department, setDepartment] = useState('');
   const [pdf, setPdf] = useState<File | null>(null);
   const [cover, setCover] = useState<File | null>(null);
@@ -127,17 +126,25 @@ export function ProjectsExperience() {
 
   useEffect(() => onAuthStateChanged(auth, async (current) => {
     setUser(current);
-    if (!current) { setSubmissions([]); setShowSubmissionPopup(false); return; }
+    if (!current) { setSubmissions([]); return; }
     try {
       const mine = await getMyProjectSubmissions(current.uid);
       setSubmissions(mine);
-      if (mine.some((project) => project.status === 'pending')) setShowSubmissionPopup(true);
-      if (mine.some((project) => project.status === 'approved' || project.status === 'rejected')) {
-        setMessage('Your project submission has been reviewed. See the decision below.');
-      }
     } catch { setSubmissions([]); }
   }), []);
 
+  useEffect(() => {
+    let active = true;
+    getProjectCategories().then((available) => {
+      if (!active) return;
+      setCategories(available);
+      setCategory((current) => available.includes(current) ? current : available[0]);
+      setFilter((current) => current === 'All Projects' || available.includes(current) ? current : 'All Projects');
+    }).catch((categoryError) => console.error('Could not load project categories', categoryError));
+    return () => { active = false; };
+  }, []);
+
+  const filters = ['All Projects', ...categories];
   const loadProjects = useCallback(() => {
     setProjectReloadKey((current) => current + 1);
   }, []);
@@ -191,7 +198,7 @@ export function ProjectsExperience() {
 
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return items.filter((project) => (filter === 'All Projects' || project.category === filter)
+    return items.filter((project) => (filter === 'All Projects' || project.category === filter || (filter === 'Others' && project.category === 'Other'))
       && (!term || project.title.toLowerCase().includes(term)))
       .slice()
       .sort((a, b) => sort === 'Most Liked'
@@ -236,6 +243,7 @@ export function ProjectsExperience() {
     setError('');
     if (!user) { setError('Sign in with Google to submit a project.'); return; }
     if (!studentName(user)) { setError('Add a display name to your Google account before submitting.'); return; }
+    if (!categories.includes(category)) { setError('Choose an available project category.'); return; }
     if (!pdf || pdf.type !== 'application/pdf') { setError('Choose a PDF project document.'); return; }
     if (!cover || !['image/jpeg', 'image/png', 'image/webp'].includes(cover.type)) { setError('Choose a JPG, PNG or WebP cover image.'); return; }
     if (pdf.size > MAX_FILE_BYTES || cover.size > MAX_FILE_BYTES) { setError('Each file must be 20 MB or smaller.'); return; }
@@ -248,7 +256,6 @@ export function ProjectsExperience() {
         authorUid: user.uid, authorName: studentName(user), authorPhotoURL: user.photoURL,
         department: department.trim(), coverUrl: '', coverKey, pdfKey,
       });
-      setShowSubmissionPopup(true);
       setModal(false);
       setTitle(''); setDescription(''); setDepartment(''); setPdf(null); setCover(null);
       setSubmissions(await getMyProjectSubmissions(user.uid));
@@ -301,7 +308,7 @@ export function ProjectsExperience() {
   return <>
     <header className="sticky top-0 z-40 border-b border-[#eeeae3] bg-white/95 backdrop-blur-sm">
       <div className="mx-auto flex h-[62px] max-w-7xl items-center gap-3 px-4 sm:px-6">
-        <CommunityBackButton />
+        <CommunityBackButton alwaysHome />
         <label className="flex h-10 min-w-0 max-w-[420px] flex-1 items-center gap-2.5 rounded-full bg-[#f3f3f1] px-4 text-[#77766f]">
           <SearchIcon /><input aria-label="Search projects" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search UniVerse-City..." className="w-full bg-transparent text-xs text-[#393a35] outline-none placeholder:text-[#8c8b84]" />
         </label>
@@ -327,7 +334,6 @@ export function ProjectsExperience() {
 
         <section className="pb-12 pt-4 sm:pt-5">
           {reactionError && <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-[#ead3cf] bg-[#fff6f4] px-4 py-3 text-xs text-[#8e4037]">{reactionError}<button type="button" onClick={() => setReactionError('')} aria-label="Dismiss message" className="text-base leading-none">×</button></div>}
-          {message && <div role="status" className="mb-4 flex items-start justify-between gap-4 rounded-lg border border-[#e8dfce] bg-[#fffaf0] px-4 py-3 text-xs leading-5 text-[#786542]">{message}<button onClick={() => setMessage('')} aria-label="Dismiss" className="text-base leading-none">×</button></div>}
           {pendingSubmissions.length > 0 && <div role="status" aria-live="polite" className="mb-5 rounded-xl border border-[#e8dfce] bg-[#fffaf0] px-5 py-4">
             <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#987343]">Awaiting approval</p>
             <p className="mt-1 text-sm font-semibold text-[#5d472a]">Your work is waiting for admin approval.</p>
@@ -392,23 +398,9 @@ export function ProjectsExperience() {
     </main>
 
 
-    {showSubmissionPopup && <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#211b13]/60 px-3 py-4 backdrop-blur-sm sm:px-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowSubmissionPopup(false); }}>
-      <section role="alertdialog" aria-modal="true" aria-labelledby="submission-success-title" aria-describedby="submission-success-description" className="my-auto w-full max-w-lg rounded-[26px] border border-[#d9c39d] bg-[#fffdf8] p-5 shadow-2xl sm:p-8">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#f5e9e4] text-2xl text-[#985247] sm:h-14 sm:w-14">!</div>
-        <p className="mt-4 text-center text-[10px] font-bold uppercase tracking-[.2em] text-[#a17b47]">Project status notice</p>
-        <h2 id="submission-success-title" className="mt-2 text-center font-serif text-2xl leading-tight text-[#38291c] sm:text-3xl">Your work is waiting for approval.</h2>
-        <p id="submission-success-description" className="mt-3 text-center text-sm leading-6 text-[#766b5c]">The review team will check your project before it appears publicly. We’ll show you the decision here when you return.</p>
-        {pendingSubmissions.length > 0 && <div className="mt-5 rounded-2xl border border-[#eadfce] bg-[#faf5eb] p-4">
-          <p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#9a7745]">Awaiting review</p>
-          <ul className="mt-2 space-y-2 text-sm leading-5 text-[#493a2a]">{pendingSubmissions.map((project) => <li key={project.id} className="flex items-start gap-2"><span className="mt-1 text-[#9a7745]">•</span><span>{project.title}</span></li>)}</ul>
-        </div>}
-        <button autoFocus onClick={() => setShowSubmissionPopup(false)} className="mt-6 min-h-12 w-full rounded-full bg-[#76501f] px-5 py-3 text-sm font-semibold text-white shadow-[0_4px_0_#4f3515] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#89612b] active:translate-y-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a9813f] focus-visible:ring-offset-2">Got it</button>
-      </section>
-    </div>}
-
     {modal && <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModal(false); }}><section role="dialog" aria-modal="true" aria-labelledby="project-form-title" className="max-h-[94vh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-[#fbfaf7] p-5 shadow-2xl sm:rounded-2xl sm:p-7"><div className="flex items-start justify-between"><div><p className="text-[9px] font-bold uppercase tracking-[.16em] text-[#987343]">Student submissions</p><h2 id="project-form-title" className="mt-1 font-serif text-3xl">Post a project</h2><p className="mt-1 text-xs text-[#77766f]">Sign in with Google; your Google name and photo appear on your project.</p></div><button onClick={() => setModal(false)} aria-label="Close" className="rounded-full border border-[#ded9cf] px-3 py-1.5 text-lg">×</button></div>
       {!user && <button onClick={() => void signInReader().then(setUser).catch(() => setError('Google sign-in could not be completed.'))} className="mt-5 w-full rounded-lg border border-[#d8d4c8] bg-white px-4 py-3 text-xs font-semibold">Continue with Google</button>}
-      <form onSubmit={(event) => void submit(event)} className="mt-5 space-y-4"><label className="block text-xs font-semibold text-[#505149]">Project title<input required maxLength={100} minLength={4} value={title} onChange={(event) => setTitle(event.target.value)} className="form-field mt-1.5"/></label><label className="block text-xs font-semibold text-[#505149]">Project summary<textarea required minLength={30} maxLength={1200} rows={4} value={description} onChange={(event) => setDescription(event.target.value)} className="form-field mt-1.5 resize-y" placeholder="What are you building, exploring or researching?"/></label><div className="grid gap-4 sm:grid-cols-2"><label className="block text-xs font-semibold text-[#505149]">Category<select value={category} onChange={(event) => setCategory(event.target.value as ProjectCategory)} className="form-field mt-1.5">{PROJECT_CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select></label><label className="block text-xs font-semibold text-[#505149]">Department<input required maxLength={100} value={department} onChange={(event) => setDepartment(event.target.value)} className="form-field mt-1.5"/></label></div>
+      <form onSubmit={(event) => void submit(event)} className="mt-5 space-y-4"><label className="block text-xs font-semibold text-[#505149]">Project title<input required maxLength={100} minLength={4} value={title} onChange={(event) => setTitle(event.target.value)} className="form-field mt-1.5"/></label><label className="block text-xs font-semibold text-[#505149]">Project summary<textarea required minLength={30} maxLength={1200} rows={4} value={description} onChange={(event) => setDescription(event.target.value)} className="form-field mt-1.5 resize-y" placeholder="What are you building, exploring or researching?"/></label><div className="grid gap-4 sm:grid-cols-2"><label className="block text-xs font-semibold text-[#505149]">Category<select value={category} onChange={(event) => setCategory(event.target.value as ProjectCategory)} className="form-field mt-1.5">{categories.map((item) => <option key={item}>{item}</option>)}</select></label><label className="block text-xs font-semibold text-[#505149]">Department<input required maxLength={100} value={department} onChange={(event) => setDepartment(event.target.value)} className="form-field mt-1.5"/></label></div>
         <label className="block text-xs font-semibold text-[#505149]">Card cover image <span className="font-normal text-[#88867e]">(JPG, PNG or WebP · up to 20 MB)</span><input required type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setCover(event.target.files?.[0] || null)} className="mt-1.5 block w-full rounded border border-[#d8d4c8] bg-white p-2 text-xs"/>{coverPreview && <img src={coverPreview} alt="Cover preview" className="mt-3 aspect-[1.68] w-full rounded-lg object-cover"/>}</label>
         <label className="block text-xs font-semibold text-[#505149]">Project PDF <span className="font-normal text-[#88867e]">(up to 20 MB)</span><input required type="file" accept="application/pdf,.pdf" onChange={(event) => setPdf(event.target.files?.[0] || null)} className="mt-1.5 block w-full rounded border border-[#d8d4c8] bg-white p-2 text-xs"/></label>
         {error && <p role="alert" className="text-xs text-[#a14e43]">{error}</p>}<div className="flex justify-end gap-3 border-t border-[#e7e2d9] pt-4"><button type="button" onClick={() => setModal(false)} className="rounded-lg border border-[#d8d4c8] px-4 py-2.5 text-xs">Cancel</button><button disabled={busy || !user} className="rounded-lg bg-[#542a17] px-5 py-2.5 text-xs font-bold text-white disabled:opacity-50">{busy ? 'Submitting…' : 'Submit for review'}</button></div></form>
