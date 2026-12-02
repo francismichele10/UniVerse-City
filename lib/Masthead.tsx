@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import type { SiteSettings } from '@/lib/types';
+import { SiteAccountButton } from '@/lib/SiteAccountButton';
 
 function toSlug(cat: string) {
   return cat
@@ -112,7 +113,10 @@ export function Masthead({
           {/* Top information */}
           <div className="flex items-center justify-between border-b border-rule py-3 text-[10px] uppercase tracking-[0.18em] text-muted">
             <span>Student Publication</span>
-            <span>Est. {settings.estYear}</span>
+            <div className="flex items-center gap-3">
+              <span>Est. {settings.estYear}</span>
+              <SiteAccountButton />
+            </div>
           </div>
 
           {/* Main masthead */}
