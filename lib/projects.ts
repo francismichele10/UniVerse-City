@@ -1,12 +1,32 @@
 import {
-  addDoc, collection, deleteDoc, doc, getDocs, limit, orderBy, query,
+  addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query,
   serverTimestamp, setDoc, updateDoc, where,
 } from 'firebase/firestore/lite';
 import { app, db } from '@/lib/firebase';
 
-export const PROJECT_CATEGORIES = ['Electronics', 'Software', 'Energy', 'Other'] as const;
+export const PROJECT_CATEGORIES = ['Software', 'Electronics', 'Energy', 'Others'] as const;
 export const PROJECT_PDF_MAX_BYTES = 20 * 1024 * 1024;
-export type ProjectCategory = typeof PROJECT_CATEGORIES[number];
+export type ProjectCategory = string;
+
+const PROJECT_CATEGORIES_REF = doc(db, 'settings', 'projectCategories');
+
+export async function getProjectCategories(): Promise<string[]> {
+  const snapshot = await getDoc(PROJECT_CATEGORIES_REF);
+  const stored = snapshot.exists() ? snapshot.data().categories : null;
+  if (!Array.isArray(stored)) return [...PROJECT_CATEGORIES];
+  const categories = Array.from(new Set(stored
+    .filter((value): value is string => typeof value === 'string')
+    .map((value) => value.trim())
+    .filter(Boolean)));
+  return categories.length ? categories : [...PROJECT_CATEGORIES];
+}
+
+export async function saveProjectCategories(values: string[]) {
+  const categories = Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)));
+  if (!categories.length) throw new Error('Keep at least one project category.');
+  if (categories.some((value) => value.length > 40)) throw new Error('Category names must be 40 characters or fewer.');
+  return setDoc(PROJECT_CATEGORIES_REF, { categories, updatedAt: serverTimestamp() });
+}
 export type Project = {
   id: string; title: string; description: string; category: ProjectCategory;
   authorUid: string; authorName: string; authorPhotoURL: string | null;
