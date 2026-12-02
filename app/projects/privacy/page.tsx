@@ -97,7 +97,7 @@ export default function ProjectsPrivacyPage() {
     <main className="min-h-screen bg-[#faf9f6] text-[#343530]">
       <header className="border-b border-[#e8e2d8] bg-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-5 py-4 sm:px-8">
-          <Link href="/" className="text-xs font-semibold text-[#542a17] hover:underline">← Back to UniVerse-City</Link>
+          <Link href="/projects" className="text-xs font-semibold text-[#542a17] hover:underline">← Back to Projects</Link>
           <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#987343]">UniVerse-City</span>
         </div>
       </header>
@@ -127,7 +127,7 @@ export default function ProjectsPrivacyPage() {
           This policy is a plain-language description of current intended website practices and is not legal advice. The legally responsible operator should review this policy and confirm the applicable data-controller details and regulatory requirements before relying on it as a formal legal notice.
         </p>
         <div className="mt-8 border-t border-[#e5dfd4] pt-5 text-center">
-          <Link href="/" className="text-xs font-semibold text-[#542a17] hover:underline">Return to UniVerse-City →</Link>
+          <Link href="/projects" className="text-xs font-semibold text-[#542a17] hover:underline">Return to Projects →</Link>
         </div>
       </article>
     </main>
