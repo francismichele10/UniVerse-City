@@ -91,11 +91,34 @@ service cloud.firestore {
         && (!('likeCount' in request.resource.data) || request.resource.data.likeCount == 0)
         && request.resource.data.endorsementCount == 0 && request.resource.data.commentCount == 0
         && request.resource.data.createdAt is timestamp && request.resource.data.updatedAt is timestamp;
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'rejectionReason', 'reviewedBy', 'reviewedAt', 'updatedAt'])
-        && resource.data.status == 'pending'
-        && request.resource.data.status in ['approved', 'rejected']
-        && (request.resource.data.status != 'rejected' || (request.resource.data.rejectionReason is string && request.resource.data.rejectionReason.size() > 0 && request.resource.data.rejectionReason.size() <= 500))
+      function validAdminProjectContentUpdate() {
+        return isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'updatedAt'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 4
+          && request.resource.data.title.size() <= 100
+          && request.resource.data.description is string
+          && request.resource.data.description.size() >= 30
+          && request.resource.data.description.size() <= 1200
+          && request.resource.data.updatedAt is timestamp;
+      }
+      function validAdminProjectReviewUpdate() {
+        return isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'rejectionReason', 'reviewedBy', 'reviewedAt', 'updatedAt'])
+          && resource.data.status == 'pending'
+          && request.resource.data.status in ['approved', 'rejected']
+          && request.resource.data.reviewedBy is string
+          && request.resource.data.reviewedAt is timestamp
+          && request.resource.data.updatedAt is timestamp
+          && ((request.resource.data.status == 'rejected'
+              && request.resource.data.rejectionReason is string
+              && request.resource.data.rejectionReason.size() > 0
+              && request.resource.data.rejectionReason.size() <= 500)
+            || (request.resource.data.status == 'approved'
+              && request.resource.data.rejectionReason == ''));
+      }
+      allow update: if validAdminProjectReviewUpdate()
+        || validAdminProjectContentUpdate()
         || (request.auth != null && validLikeCountUpdate())
         || (request.auth != null && validEndorsementCountUpdate());
       allow delete: if isAdmin();
