@@ -6,6 +6,7 @@ import { auth } from '@/lib/firebaseAuth';
 import { CommunityBackButton } from '@/lib/CommunityBackButton';
 import { signInReader, signOutReader } from '@/lib/readerAuth';
 import { ProjectCover } from '@/lib/ProjectCover';
+import { ProjectComments } from '@/lib/ProjectComments';
 import {
   createProject,
   getMyProjectSubmissions,
@@ -376,6 +377,7 @@ export function ProjectsExperience() {
                 <button disabled={reactionBusy.has(`like-${project.id}`)} onClick={() => void react(project, 'like')} aria-label={`${liked.includes(project.id) ? 'Unlike' : 'Like'} ${project.title}`} aria-pressed={liked.includes(project.id)} className={`flex h-9 items-center gap-1.5 rounded-full px-1.5 text-[12px] font-semibold transition-colors disabled:cursor-wait disabled:opacity-75 ${liked.includes(project.id) ? 'text-[#a33d39]' : 'text-[#55564f] hover:text-[#a33d39]'}`}><HeartIcon filled={liked.includes(project.id)} /><span>{optimisticReactionCounts[`like-${project.id}`]?.value ?? project.likeCount ?? 0}</span></button>
                 <button disabled={reactionBusy.has(`endorse-${project.id}`)} onClick={() => void react(project, 'endorse')} aria-label={`${endorsed.includes(project.id) ? 'Remove endorsement from' : 'Endorse'} ${project.title}`} aria-pressed={endorsed.includes(project.id)} className={`ml-auto flex h-9 items-center gap-2 rounded-full border px-3 text-[11px] font-semibold transition-colors disabled:cursor-wait disabled:opacity-75 ${endorsed.includes(project.id) ? 'border-[#8a6a45] bg-[#f5f0e8] text-[#684c2d]' : 'border-[#ddd8cf] bg-white text-[#55564f] hover:bg-[#f8f6f2]'}`}><span>Endorse</span><span>{optimisticReactionCounts[`endorse-${project.id}`]?.value ?? project.endorsementCount ?? 0}</span></button>
               </div>
+              <ProjectComments projectId={project.id} />
             </article>)}
           </div> : <div className="mt-4 rounded-xl border border-[#e8e5df] bg-white px-5 py-10 text-center">
             <h3 className="text-base font-semibold text-[#343530]">{projectsLoading ? 'Loading approved projects…' : projectsError ? 'Projects could not load' : items.length ? 'No projects match your search' : 'No approved projects yet'}</h3>
