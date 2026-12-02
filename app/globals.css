@@ -542,32 +542,6 @@ main {
   border-right: 1px solid var(--community-line);
   min-height: calc(100vh - 64px);
 }
-.community-page main main > div:first-child {
-  min-height: 58px;
-  align-items: center;
-  justify-content: space-between !important;
-  padding: 10px 18px;
-  margin-bottom: 0 !important;
-  border-bottom: 1px solid var(--community-line);
-}
-.community-page main main > div:first-child::before {
-  content: "For you";
-  color: #17191c;
-  font-size: 19px;
-  font-weight: 800;
-  letter-spacing: -.035em;
-}
-.community-page main main > div:first-child > div {
-  border: 0 !important;
-  background: transparent !important;
-  padding: 0 !important;
-  box-shadow: none !important;
-}
-.community-page main main > div:first-child img,
-.community-page main main > div:first-child > div > div {
-  width: 34px !important;
-  height: 34px !important;
-}
 .community-page main main > div:not(:first-child):not(:last-child) {
   border-radius: 0 !important;
 }
@@ -738,10 +712,6 @@ main {
   border:0 !important; border-radius:0 !important; background:#fff !important;
   box-shadow:none !important;
 }
-.community-page .community-timeline main > div:first-child {
-  min-height:0; padding:14px 20px; margin:0 !important; border:0 !important; background:#fff !important;
-}
-.community-page .community-timeline main > div:first-child::before { content:none !important; }
 .community-page .community-timeline main article {
   padding:19px 21px 15px !important; border:0 !important; border-top:1px solid #edf0f3 !important;
   border-radius:0 !important; background:#fff !important; box-shadow:none !important;
