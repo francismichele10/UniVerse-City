@@ -1,6 +1,8 @@
 name: Community branch validation
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
 
