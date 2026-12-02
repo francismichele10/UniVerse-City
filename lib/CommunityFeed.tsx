@@ -164,24 +164,34 @@ export function CommunityFeed() {
     if (pendingLikeIds.includes(postId)) return;
 
     const ref = doc(db, 'communityPosts', postId, 'likes', user.uid);
+    const wasLiked = likedIds.includes(postId);
+    const shouldLike = !wasLiked;
+
+    // Update the interface immediately; Firestore confirmation happens in the background.
     setPendingLikeIds(ids => [...ids, postId]);
+    setLikedIds(ids => shouldLike ? [...ids, postId] : ids.filter(id => id !== postId));
+    setLikeCounts(counts => ({
+      ...counts,
+      [postId]: Math.max(0, (counts[postId] || 0) + (shouldLike ? 1 : -1)),
+    }));
     setError('');
+
     try {
-      // Read the source of truth before writing. This avoids trying to create
-      // a like that already exists (which Firestore correctly treats as an
-      // update, and our rules intentionally reject).
+      // Reconcile against Firestore before writing so stale local state never
+      // turns a create into a forbidden update (or deletes a missing like).
       const existingLike = await getDoc(ref);
-      if (existingLike.exists()) {
-        await deleteDoc(ref);
-        setLikedIds(ids => ids.filter(id => id !== postId));
-        setLikeCounts(counts => ({ ...counts, [postId]: Math.max(0, (counts[postId] || 0) - 1) }));
-      } else {
+      if (shouldLike && !existingLike.exists()) {
         await setDoc(ref, { uid: user.uid, createdAt: serverTimestamp() });
-        setLikedIds(ids => ids.includes(postId) ? ids : [...ids, postId]);
-        setLikeCounts(counts => ({ ...counts, [postId]: (counts[postId] || 0) + 1 }));
+      } else if (!shouldLike && existingLike.exists()) {
+        await deleteDoc(ref);
       }
     } catch (err) {
       console.error('Community post like failed:', err);
+      setLikedIds(ids => wasLiked ? [...new Set([...ids, postId])] : ids.filter(id => id !== postId));
+      setLikeCounts(counts => ({
+        ...counts,
+        [postId]: Math.max(0, (counts[postId] || 0) + (wasLiked ? 1 : -1)),
+      }));
       const code = (err as { code?: string })?.code || 'unknown';
       const message = (err as { message?: string })?.message || 'No additional error details were provided.';
       setError(`Could not update this like (${code}): ${message}`);
@@ -310,11 +320,11 @@ export function CommunityFeed() {
               <div className="mt-5 flex items-center justify-between border-t border-[#eee3d3] pt-3">
                 <button type="button" onClick={() => void handleLike(post.id)} aria-pressed={likedIds.includes(post.id)} disabled={pendingLikeIds.includes(post.id)}
                   aria-label={pendingLikeIds.includes(post.id) ? 'Saving like' : likedIds.includes(post.id) ? 'Unlike post' : 'Like post'}
-                  className={`inline-flex min-w-[76px] items-center gap-2 rounded-full px-2 py-1.5 text-sm transition disabled:cursor-wait disabled:opacity-60 ${likedIds.includes(post.id) ? 'font-semibold text-[#8b4a37]' : 'text-[#76501f] hover:bg-[#f7efe3]'}`}>
+                  style={{ WebkitTapHighlightColor: 'transparent' }} className={`inline-flex min-w-[76px] items-center gap-2 rounded-full px-2 py-1.5 text-sm transition-colors disabled:cursor-wait disabled:opacity-60 active:bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${likedIds.includes(post.id) ? 'font-semibold text-[#8b4a37]' : 'text-[#76501f]'}`}>
                   <svg viewBox="0 0 24 24" className="h-6 w-6" fill={likedIds.includes(post.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7"><path d="M20.8 8.8c0 5.1-8.8 11-8.8 11s-8.8-5.9-8.8-11A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.6Z" strokeLinecap="round" strokeLinejoin="round"/></svg>
                   <span>{likeCounts[post.id] || 0}</span>
                 </button>
-                <button type="button" onClick={event => { setActivePost(post); event.currentTarget.blur(); }} className="inline-flex min-w-[76px] items-center gap-2 rounded-full px-2 py-1.5 text-sm text-[#76501f] transition hover:bg-[#f7efe3] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#a9813f]">
+                <button type="button" onClick={event => { setActivePost(post); event.currentTarget.blur(); }} style={{ WebkitTapHighlightColor: 'transparent' }} className="inline-flex min-w-[76px] items-center gap-2 rounded-full px-2 py-1.5 text-sm text-[#76501f] transition-colors active:bg-transparent hover:bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400">
                   <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.7-3.1A8 8 0 1 1 20 11.5Z" strokeLinecap="round" strokeLinejoin="round"/></svg>
                   <span>{commentCounts[post.id] || 0}</span>
                 </button>
