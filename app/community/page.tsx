@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 export default function CommunityPage() {
   return (
-    <main className="min-h-screen bg-[#faf9f6]">
+    <main className="community-page min-h-screen bg-[#faf9f6]">
       <header className="sticky top-0 z-40 border-b border-rule bg-[#fffdf9]/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-8">
           <CommunityBackButton />
