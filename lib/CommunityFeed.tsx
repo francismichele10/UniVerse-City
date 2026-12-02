@@ -276,12 +276,6 @@ export function CommunityFeed() {
   return (
     <div className="min-h-screen bg-[#fbf6ec]">
       <main className="mx-auto max-w-3xl px-4 pb-28 pt-5 sm:px-6 sm:pt-7">
-        <div className="mb-5 flex justify-end">
-          {authChecked && <div className="rounded-full border border-[#eadfce] bg-[#fffaf2] p-1 shadow-sm">
-            <Avatar name={ownProfile?.displayName || user?.displayName || 'UniVerse-City member'} photoURL={ownProfile?.photoURL || user?.photoURL}/>
-          </div>}
-        </div>
-
         {notice && <p role="status" className="mb-4 rounded-xl border border-[#d8c7aa] bg-[#f6efdf] px-4 py-3 text-sm text-[#65491f]">{notice}<button type="button" onClick={() => setNotice('')} className="ml-2 font-semibold underline">Dismiss</button></p>}
         {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
