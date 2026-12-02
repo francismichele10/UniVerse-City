@@ -83,7 +83,10 @@ export async function toggleProjectReaction(projectId: string, uid: string, reac
       transaction.update(projectRef, { [field]: Math.max(0, currentCount - 1) });
       return false;
     }
-    transaction.set(reactionRef, { uid, createdAt: serverTimestamp() });
+    // Use the sentinel from the same full Firestore SDK as this transaction.
+    // The lite SDK sentinel is not accepted by the full SDK and causes
+    // invalid-argument when saving likes or endorsements.
+    transaction.set(reactionRef, { uid, createdAt: firestore.serverTimestamp() });
     transaction.update(projectRef, { [field]: currentCount + 1 });
     return true;
   });
@@ -96,3 +99,4 @@ export async function getProjectComments(projectId: string) {
 export async function addProjectComment(projectId: string, uid: string, authorName: string, text: string, authorPhotoURL: string | null) {
   return addDoc(collection(db, 'projects', projectId, 'comments'), { uid, authorName, authorPhotoURL, text: text.trim(), createdAt: serverTimestamp() });
 }
+
