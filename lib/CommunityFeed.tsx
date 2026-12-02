@@ -167,10 +167,14 @@ export function CommunityFeed() {
     try {
       if (wasLiked) await deleteDoc(ref);
       else await setDoc(ref, { uid: user.uid, createdAt: serverTimestamp() });
-    } catch {
+    } catch (err) {
+      console.error('Community post like failed:', err);
       setLikedIds(ids => wasLiked ? [...ids, postId] : ids.filter(id => id !== postId));
       setLikeCounts(counts => ({ ...counts, [postId]: Math.max(0, (counts[postId] || 0) + (wasLiked ? 1 : -1)) }));
-      setError('Your like could not be saved. Please try again.');
+      const code = (err as { code?: string })?.code;
+      setError(code === 'permission-denied'
+        ? 'Firebase blocked this like. Please ask the UniVerse-City administrator to publish the latest firestore.rules in Firebase Console.'
+        : 'Your like could not be saved. Please check your connection and try again.');
     }
   }
 
