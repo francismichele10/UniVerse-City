@@ -62,6 +62,13 @@ export async function reviewProject(project: Project, action: 'approved' | 'reje
     reviewedBy: adminEmail, reviewedAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });
 }
+export async function updateProjectContent(projectId: string, title: string, description: string) {
+  await updateDoc(doc(db, 'projects', projectId), {
+    title: title.trim(),
+    description: description.trim(),
+    updatedAt: serverTimestamp(),
+  });
+}
 export async function deleteProject(project: Project) { await deleteDoc(doc(db, 'projects', project.id)); }
 export async function toggleProjectReaction(projectId: string, uid: string, reaction: 'like' | 'endorse') {
   const field = reaction === 'like' ? 'likeCount' : 'endorsementCount';
