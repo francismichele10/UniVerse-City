@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth } from '@/lib/firebaseAuth';
 import { CommunityBackButton } from '@/lib/CommunityBackButton';
@@ -107,13 +107,15 @@ export function ProjectsExperience() {
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [reactionBusy, setReactionBusy] = useState('');
+  const [reactionBusy, setReactionBusy] = useState<Set<string>>(() => new Set());
   const [reactionError, setReactionError] = useState('');
   const [message, setMessage] = useState('');
   const [showSubmissionPopup, setShowSubmissionPopup] = useState(false);
   const [error, setError] = useState('');
   const [liked, setLiked] = useState<string[]>([]);
   const [endorsed, setEndorsed] = useState<string[]>([]);
+  const [optimisticReactionCounts, setOptimisticReactionCounts] = useState<Record<string, { baseline: number; value: number }>>({});
+  const pendingReactionKeys = useRef(new Set<string>());
   const [projectReloadKey, setProjectReloadKey] = useState(0);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -147,6 +149,21 @@ export function ProjectsExperience() {
     void subscribeApprovedProjects((rows) => {
       if (!active) return;
       setItems(rows);
+      setOptimisticReactionCounts((current) => {
+        let changed = false;
+        const next = { ...current };
+        for (const project of rows) {
+          for (const [kind, field] of [['like', 'likeCount'], ['endorse', 'endorsementCount']] as const) {
+            const key = `${project.id}-${kind}`;
+            const optimistic = next[key];
+            if (optimistic && Number(project[field]) !== optimistic.baseline) {
+              delete next[key];
+              changed = true;
+            }
+          }
+        }
+        return changed ? next : current;
+      });
       setProjectsError('');
       setProjectsLoading(false);
     }, (loadError) => {
@@ -186,25 +203,32 @@ export function ProjectsExperience() {
   const pendingSubmissions = submissions.filter((project) => project.status === 'pending');
 
   useEffect(() => {
-    if (!user) { setLiked([]); setEndorsed([]); return; }
-    setLiked([]); setEndorsed([]);
+    const uid = user?.uid;
+    if (!uid) return;
     let active = true;
     const unsubscribe: Array<() => void> = [];
     const updateState = (setter: typeof setLiked, projectId: string, isActive: boolean) => {
       if (!active) return;
+      const kind = setter === setLiked ? 'like' : 'endorse';
+      if (pendingReactionKeys.current.has(`${kind}-${projectId}`)) return;
       setter((current) => isActive
         ? current.includes(projectId) ? current : [...current, projectId]
         : current.filter((id) => id !== projectId));
     };
     for (const project of shown) {
       for (const [kind, setter] of [['like', setLiked], ['endorse', setEndorsed]] as const) {
-        void subscribeProjectReaction(project.id, user.uid, kind, (isActive) => updateState(setter, project.id, isActive))
+        void subscribeProjectReaction(project.id, uid, kind, (isActive) => updateState(setter, project.id, isActive))
           .then((stop) => { if (active) unsubscribe.push(stop); else stop(); })
           .catch((reactionError) => console.error(`Could not watch project ${kind} state`, reactionError));
       }
     }
     return () => { active = false; unsubscribe.forEach((stop) => stop()); };
-  }, [shown, user]);
+  }, [shown, user?.uid]);
+
+  useEffect(() => {
+    setLiked([]);
+    setEndorsed([]);
+  }, [user?.uid]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -235,15 +259,42 @@ export function ProjectsExperience() {
   async function react(project: Project, kind: 'like' | 'endorse') {
     if (!user) { setReactionError(`Sign in with Google to ${kind === 'like' ? 'like' : 'endorse'} a project.`); return; }
     const key = `${kind}-${project.id}`;
-    setReactionBusy(key); setReactionError('');
+    if (pendingReactionKeys.current.has(key)) return;
+    pendingReactionKeys.current.add(key);
+    const wasActive = (kind === 'like' ? liked : endorsed).includes(project.id);
+    const nextActive = !wasActive;
+    const field = kind === 'like' ? 'likeCount' : 'endorsementCount';
+    const count = Number(project[field]) || 0;
+    const optimisticCount = Math.max(0, count + (nextActive ? 1 : -1));
+    setOptimisticReactionCounts((current) => ({ ...current, [key]: { baseline: count, value: optimisticCount } }));
+    const setter = kind === 'like' ? setLiked : setEndorsed;
+    setter((current) => nextActive
+      ? current.includes(project.id) ? current : [...current, project.id]
+      : current.filter((id) => id !== project.id));
+    setReactionBusy((current) => new Set(current).add(key)); setReactionError('');
     try { await toggleProjectReaction(project.id, user.uid, kind); }
     catch (reactionError) {
       console.error(`Could not save project ${kind}`, reactionError);
+      setOptimisticReactionCounts((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+      setter((current) => wasActive
+        ? current.includes(project.id) ? current : [...current, project.id]
+        : current.filter((id) => id !== project.id));
       const code = typeof reactionError === 'object' && reactionError && 'code' in reactionError
         ? String(reactionError.code).replace(/^firestore\//, '')
         : '';
       setReactionError(`Your ${kind === 'like' ? 'like' : 'endorsement'} could not be saved. Please try again.${code ? ` (${code})` : ''}`);
-    } finally { setReactionBusy(''); }
+    } finally {
+      pendingReactionKeys.current.delete(key);
+      setReactionBusy((current) => {
+        const next = new Set(current);
+        next.delete(key);
+        return next;
+      });
+    }
   }
 
   return <>
@@ -315,8 +366,8 @@ export function ProjectsExperience() {
                 </div>
               </a>
               <div className="flex items-center gap-3 border-t border-[#efede8] px-3.5 py-2.5 text-[#4a4a44]">
-                <button disabled={reactionBusy === `like-${project.id}`} onClick={() => void react(project, 'like')} aria-label={`${liked.includes(project.id) ? 'Unlike' : 'Like'} ${project.title}`} aria-pressed={liked.includes(project.id)} className={`flex h-9 items-center gap-1.5 rounded-full px-1.5 text-[12px] font-semibold transition-colors disabled:opacity-50 ${liked.includes(project.id) ? 'text-[#a33d39]' : 'text-[#55564f] hover:text-[#a33d39]'}`}><HeartIcon filled={liked.includes(project.id)} /><span>{project.likeCount || 0}</span></button>
-                <button disabled={reactionBusy === `endorse-${project.id}`} onClick={() => void react(project, 'endorse')} aria-label={`${endorsed.includes(project.id) ? 'Remove endorsement from' : 'Endorse'} ${project.title}`} aria-pressed={endorsed.includes(project.id)} className={`ml-auto flex h-9 items-center gap-2 rounded-full border px-3 text-[11px] font-semibold transition-colors disabled:opacity-50 ${endorsed.includes(project.id) ? 'border-[#8a6a45] bg-[#f5f0e8] text-[#684c2d]' : 'border-[#ddd8cf] bg-white text-[#55564f] hover:bg-[#f8f6f2]'}`}><span>Endorse</span><span>{project.endorsementCount || 0}</span></button>
+                <button disabled={reactionBusy.has(`like-${project.id}`)} onClick={() => void react(project, 'like')} aria-label={`${liked.includes(project.id) ? 'Unlike' : 'Like'} ${project.title}`} aria-pressed={liked.includes(project.id)} className={`flex h-9 items-center gap-1.5 rounded-full px-1.5 text-[12px] font-semibold transition-colors disabled:cursor-wait disabled:opacity-75 ${liked.includes(project.id) ? 'text-[#a33d39]' : 'text-[#55564f] hover:text-[#a33d39]'}`}><HeartIcon filled={liked.includes(project.id)} /><span>{optimisticReactionCounts[`like-${project.id}`]?.value ?? project.likeCount ?? 0}</span></button>
+                <button disabled={reactionBusy.has(`endorse-${project.id}`)} onClick={() => void react(project, 'endorse')} aria-label={`${endorsed.includes(project.id) ? 'Remove endorsement from' : 'Endorse'} ${project.title}`} aria-pressed={endorsed.includes(project.id)} className={`ml-auto flex h-9 items-center gap-2 rounded-full border px-3 text-[11px] font-semibold transition-colors disabled:cursor-wait disabled:opacity-75 ${endorsed.includes(project.id) ? 'border-[#8a6a45] bg-[#f5f0e8] text-[#684c2d]' : 'border-[#ddd8cf] bg-white text-[#55564f] hover:bg-[#f8f6f2]'}`}><span>Endorse</span><span>{optimisticReactionCounts[`endorse-${project.id}`]?.value ?? project.endorsementCount ?? 0}</span></button>
               </div>
             </article>)}
           </div> : <div className="mt-4 rounded-xl border border-[#e8e5df] bg-white px-5 py-10 text-center">
