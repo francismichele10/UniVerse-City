@@ -237,7 +237,7 @@ describe('Project Firestore security rules', () => {
     await assertFails(updateDoc(project, { status: 'approved', reviewedAt: serverTimestamp(), updatedAt: serverTimestamp() }));
     const admin = signedIn('admin-uid', 'admin@example.com');
     await assertSucceeds(updateDoc(doc(admin, 'projects', project.id), {
-      status: 'approved', reviewedBy: 'admin@example.com', reviewedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+      status: 'approved', rejectionReason: '', reviewedBy: 'admin@example.com', reviewedAt: serverTimestamp(), updatedAt: serverTimestamp(),
     }));
   });
 
