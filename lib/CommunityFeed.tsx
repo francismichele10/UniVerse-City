@@ -62,6 +62,7 @@ export function CommunityFeed() {
   const [signingIn, setSigningIn] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [likedIds, setLikedIds] = useState<string[]>([]);
+  const [pendingLikeIds, setPendingLikeIds] = useState<string[]>([]);
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
   const [error, setError] = useState('');
@@ -160,21 +161,32 @@ export function CommunityFeed() {
 
   async function handleLike(postId: string) {
     if (!user) { await handleSignIn(); return; }
+    if (pendingLikeIds.includes(postId)) return;
+
     const ref = doc(db, 'communityPosts', postId, 'likes', user.uid);
-    const wasLiked = likedIds.includes(postId);
-    setLikedIds(ids => wasLiked ? ids.filter(id => id !== postId) : [...ids, postId]);
-    setLikeCounts(counts => ({ ...counts, [postId]: Math.max(0, (counts[postId] || 0) + (wasLiked ? -1 : 1)) }));
+    setPendingLikeIds(ids => [...ids, postId]);
+    setError('');
     try {
-      if (wasLiked) await deleteDoc(ref);
-      else await setDoc(ref, { uid: user.uid, createdAt: serverTimestamp() });
+      // Read the source of truth before writing. This avoids trying to create
+      // a like that already exists (which Firestore correctly treats as an
+      // update, and our rules intentionally reject).
+      const existingLike = await getDoc(ref);
+      if (existingLike.exists()) {
+        await deleteDoc(ref);
+        setLikedIds(ids => ids.filter(id => id !== postId));
+        setLikeCounts(counts => ({ ...counts, [postId]: Math.max(0, (counts[postId] || 0) - 1) }));
+      } else {
+        await setDoc(ref, { uid: user.uid, createdAt: serverTimestamp() });
+        setLikedIds(ids => ids.includes(postId) ? ids : [...ids, postId]);
+        setLikeCounts(counts => ({ ...counts, [postId]: (counts[postId] || 0) + 1 }));
+      }
     } catch (err) {
       console.error('Community post like failed:', err);
-      setLikedIds(ids => wasLiked ? [...ids, postId] : ids.filter(id => id !== postId));
-      setLikeCounts(counts => ({ ...counts, [postId]: Math.max(0, (counts[postId] || 0) + (wasLiked ? 1 : -1)) }));
-      const code = (err as { code?: string })?.code;
-      setError(code === 'permission-denied'
-        ? 'Firebase blocked this like. Please ask the UniVerse-City administrator to publish the latest firestore.rules in Firebase Console.'
-        : 'Your like could not be saved. Please check your connection and try again.');
+      const code = (err as { code?: string })?.code || 'unknown';
+      const message = (err as { message?: string })?.message || 'No additional error details were provided.';
+      setError(`Could not update this like (${code}): ${message}`);
+    } finally {
+      setPendingLikeIds(ids => ids.filter(id => id !== postId));
     }
   }
 
@@ -296,8 +308,9 @@ export function CommunityFeed() {
               {Boolean(post.editedAt) && <span className="mt-2 inline-block text-[11px] italic text-[#978b7a]">Edited</span>}
 
               <div className="mt-5 flex items-center justify-between border-t border-[#eee3d3] pt-3">
-                <button type="button" onClick={() => void handleLike(post.id)} aria-pressed={likedIds.includes(post.id)}
-                  className={`inline-flex min-w-[76px] items-center gap-2 rounded-full px-2 py-1.5 text-sm transition ${likedIds.includes(post.id) ? 'font-semibold text-[#8b4a37]' : 'text-[#76501f] hover:bg-[#f7efe3]'}`}>
+                <button type="button" onClick={() => void handleLike(post.id)} aria-pressed={likedIds.includes(post.id)} disabled={pendingLikeIds.includes(post.id)}
+                  aria-label={pendingLikeIds.includes(post.id) ? 'Saving like' : likedIds.includes(post.id) ? 'Unlike post' : 'Like post'}
+                  className={`inline-flex min-w-[76px] items-center gap-2 rounded-full px-2 py-1.5 text-sm transition disabled:cursor-wait disabled:opacity-60 ${likedIds.includes(post.id) ? 'font-semibold text-[#8b4a37]' : 'text-[#76501f] hover:bg-[#f7efe3]'}`}>
                   <svg viewBox="0 0 24 24" className="h-6 w-6" fill={likedIds.includes(post.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7"><path d="M20.8 8.8c0 5.1-8.8 11-8.8 11s-8.8-5.9-8.8-11A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.6Z" strokeLinecap="round" strokeLinejoin="round"/></svg>
                   <span>{likeCounts[post.id] || 0}</span>
                 </button>
