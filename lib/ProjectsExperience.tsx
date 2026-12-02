@@ -344,7 +344,7 @@ export function ProjectsExperience() {
             </div>
             <div className="flex items-center justify-between gap-3 sm:justify-end">
               <label className="flex h-10 items-center gap-2 rounded-lg border border-[#e5e2dd] bg-white px-3 text-[11px] font-semibold text-[#41423d]">Sort<select value={sort} onChange={(event) => setSort(event.target.value)} className="bg-transparent text-[11px] outline-none"><option>Most Liked</option><option>Latest</option><option>Most Endorsed</option></select></label>
-              <button onClick={() => { setError(''); setModal(true); }} className="flex h-10 items-center gap-2 rounded-lg bg-[#542a17] px-4 text-[11px] font-semibold text-white hover:bg-[#442214]"><span className="text-lg leading-none">＋</span> Post a Project</button>
+              <a href="mailto:universecityhub@gmail.com?subject=Project%20Submission" className="flex h-10 items-center gap-2 rounded-lg bg-[#542a17] px-4 text-[11px] font-semibold text-white hover:bg-[#442214]"><span className="text-lg leading-none">＋</span> Submit a Project</a>
             </div>
           </div>
 
@@ -384,8 +384,8 @@ export function ProjectsExperience() {
           </div>}
 
           <div className="mt-8 flex flex-col items-center justify-between gap-4 rounded-xl bg-[#f0ede6] px-5 py-6 sm:flex-row sm:px-7">
-            <div><p className="text-[9px] font-bold uppercase tracking-[.17em] text-[#987343]">Have an idea to share?</p><h2 className="mt-1 text-base font-bold text-[#343530]">Show us what you’re working on.</h2><p className="mt-1 text-[11px] text-[#77766f]">Submissions appear after the admin team approves them.</p></div>
-            <button onClick={() => setModal(true)} className="shrink-0 rounded-lg bg-[#542a17] px-5 py-3 text-[11px] font-semibold text-white hover:bg-[#442214]">Post a Project</button>
+            <div><p className="text-[9px] font-bold uppercase tracking-[.17em] text-[#987343]">Have an idea to share?</p><h2 className="mt-1 text-base font-bold text-[#343530]">Show us what you’re working on.</h2><p className="mt-1 text-[11px] text-[#77766f]">Email your project details and supporting files to universecityhub@gmail.com. The team will review submissions before publication.</p></div>
+            <a href="mailto:universecityhub@gmail.com?subject=Project%20Submission" className="shrink-0 rounded-lg bg-[#542a17] px-5 py-3 text-center text-[11px] font-semibold text-white hover:bg-[#442214]">Email Your Project</a>
           </div>
         </section>
       </div>
