@@ -4,7 +4,7 @@ import {
   addDoc, collection, deleteDoc, doc, getDoc, limit, onSnapshot, orderBy,
   query, serverTimestamp, setDoc, where,
 } from 'firebase/firestore';
-import { onAuthStateChanged, User } from 'firebase/auth';
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, db } from '@/src/firebase';
 import { useGoogleSignIn } from '@/src/useGoogleSignIn';
 
