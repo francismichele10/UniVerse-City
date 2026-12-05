@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "UniVerse-City",
+    "slug": "universe-city",
+    "scheme": "universecity",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.argnol.universecity"
+    },
+    "android": {
+      "package": "com.argnol.universecity",
+      "adaptiveIcon": {
+        "backgroundColor": "#F7F5F0"
+      },
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
