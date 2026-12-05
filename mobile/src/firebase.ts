@@ -1,10 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getApp, getApps, initializeApp } from 'firebase/app';
-import {
-  getAuth,
-  initializeAuth,
-  getReactNativePersistence,
-} from 'firebase/auth';
+import { getAuth, initializeAuth } from 'firebase/auth';
+// Firebase 12's React Native runtime still exposes this helper, but its public
+// TypeScript declarations currently omit it. Keep the documented RN persistence.
+// @ts-expect-error Firebase 12 React Native export is missing from the type declarations.
+import { getReactNativePersistence } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
 const config = {
