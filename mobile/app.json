@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "UniVerse-City",
+    "slug": "universe-city",
+    "scheme": "universecity",
+    "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.argnol.universecity"
+    },
+    "android": {
+      "package": "com.argnol.universecity",
+      "adaptiveIcon": {
+        "backgroundColor": "#F7F5F0"
+      },
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow UniVerse-City to select a cover image for your project.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
