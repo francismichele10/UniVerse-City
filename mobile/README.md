@@ -1,26 +1,49 @@
 # UniVerse-City Mobile
 
-Expo / React Native companion app for UniVerse-City. It lives in this folder so the existing Next.js website and its Vercel deployment remain untouched.
+The native Android/iOS companion to UniVerse-City. This app lives in `mobile/` and is intentionally isolated from the existing Next.js website.
 
 ## Stack
-- Expo SDK 54, React Native, Expo Router
-- Firebase Authentication (React Native persistence)
-- Cloud Firestore (shared project: `theyoungvoice1`)
+- Expo SDK 54, React Native, TypeScript and Expo Router
+- Firebase Authentication with React Native AsyncStorage persistence
+- Cloud Firestore using the existing Firebase project: `theyoungvoice1`
 
-## Setup
-1. Install Node.js 20.19+ and run `npm install` from this folder.
-2. Copy `.env.example` to `.env` and fill in the Firebase Web App configuration from the existing Firebase project.
-3. Create OAuth client IDs for the Android package `com.argnol.universecity` and the Expo development environment; add them as `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
-4. Run `npx expo start`, then scan the QR code with Expo Go or use an Android emulator.
+## Local setup
+1. Use Node.js 20.19 or newer.
+2. From this directory, run `npm install`.
+3. Copy `.env.example` to `.env`.
+4. Fill in the Firebase Web App values from Firebase Console → Project settings → Your apps.
+5. Configure Google OAuth client IDs for the app's Android package `com.argnol.universecity` and web client. Add them to the matching `EXPO_PUBLIC_GOOGLE_*_CLIENT_ID` values. For Android builds, register the app's signing SHA-1 fingerprint in Google Cloud/Firebase.
+6. Run `npx expo start` and open the app in an emulator or compatible Expo development build.
 
-## Shared backend
-The app points to the existing Firebase project `theyoungvoice1`. It reads published Community posts from `communityPosts`; the website remains the source of truth for moderation and administration. Do not loosen Firestore rules to make the mobile client work. Any additional permissions should be reviewed against the existing website rules first.
+## Build an Android APK
+Install the EAS CLI and authenticate with Expo, then run:
 
-## Current milestone
-- Expo app shell and native tab navigation
-- Premium warm-neutral UniVerse-City visual foundation
-- Live Community feed read from the existing Firestore collection
-- Firebase Auth initialized with AsyncStorage persistence
-- Home, Projects and Profile foundations
+```bash
+eas build --platform android --profile preview
+```
 
-Google sign-in, post creation/likes/comments, project catalogue/submission, and push notifications are next integration milestones. No production Firebase secrets are committed here.
+The preview profile is configured to produce an installable APK. A production Play Store build can be configured separately after device testing.
+
+## Shared backend and safety
+- The mobile app uses the existing `theyoungvoice1` Firebase project; it does not create a separate user database.
+- Published Community posts and approved Projects are read from the same Firestore collections used by the website.
+- Community post creation, likes, comments and profile creation follow the existing Firestore document shapes and rules.
+- Website admin moderation remains authoritative. No Firestore rules are loosened by this mobile branch.
+- No Firebase credentials or OAuth secrets are committed. The `.env` file must remain local and untracked.
+
+## Implemented in this branch
+- Native Home, Community, Projects and Profile tabs with a warm-neutral UniVerse-City design.
+- Live Community timeline from `communityPosts`.
+- Google OAuth sign-in flow scaffold using the configured mobile OAuth client IDs.
+- Community profile creation with unique username reservation.
+- Community post creation, likes and comments.
+- Live approved-project catalogue from `projects`.
+- Firebase Auth persistence using AsyncStorage.
+
+## Still to complete before release
+- Add the real Firebase and Google OAuth configuration, then verify sign-in on a physical Android device.
+- Finish project detail, endorsement and secure submission/upload flows (including the existing project file-storage service).
+- Add push notifications and final QA.
+- Run the Expo typecheck and Android EAS build, then test the APK on multiple screen sizes.
+
+The mobile app is a separate frontend; the existing website deployment and admin experience remain unchanged.
