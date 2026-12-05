@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Google, useIdTokenAuthRequest } from 'expo-auth-session/providers/google';
+import { useIdTokenAuthRequest } from 'expo-auth-session/providers/google';
 import { signInWithCredential, GoogleAuthProvider } from 'firebase/auth';
 import { auth } from './firebase';
 
