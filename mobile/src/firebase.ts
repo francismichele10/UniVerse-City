@@ -4,7 +4,6 @@ import {
   getAuth,
   initializeAuth,
   getReactNativePersistence,
-  GoogleAuthProvider,
 } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
@@ -30,4 +29,3 @@ function createAuth() {
 
 export const auth = createAuth();
 export const db = getFirestore(firebaseApp);
-export const googleProvider = new GoogleAuthProvider();
