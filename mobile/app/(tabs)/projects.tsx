@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, Image, Modal, Pressable, ScrollView, Text,
 import * as Linking from 'expo-linking';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
-import { addDoc, collection, doc, limit, onSnapshot, query, runTransaction, serverTimestamp, where } from 'firebase/firestore';
+import { addDoc, collection, doc, limit, onSnapshot, query, runTransaction, serverTimestamp, setDoc, where } from 'firebase/firestore';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, db } from '@/src/firebase';
 import { useGoogleSignIn } from '@/src/useGoogleSignIn';
@@ -178,10 +178,12 @@ export default function ProjectsScreen() {
     setBusy(true); setError('');
     try {
       const [pdfKey, coverKey] = await Promise.all([uploadPickedFile(pdf, user), uploadPickedFile(cover, user)]);
-      await addDoc(collection(db, 'projects'), {
+      const projectRef = doc(collection(db, 'projects'));
+      await setDoc(projectRef, {
         title: title.trim(), description: description.trim(), category,
         authorUid: user.uid, authorName: user.displayName.trim(), authorPhotoURL: user.photoURL || null,
-        department: department.trim(), coverUrl: '', coverKey, pdfKey,
+        department: department.trim() || 'Not specified',
+        coverUrl: `/api/projects/cover?projectId=${projectRef.id}`, coverKey, pdfKey,
         status: 'pending', likeCount: 0, endorsementCount: 0, commentCount: 0,
         createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
       });
