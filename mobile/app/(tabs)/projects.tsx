@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import * as Linking from 'expo-linking';
 import { addDoc, collection, doc, limit, onSnapshot, query, runTransaction, serverTimestamp, where } from 'firebase/firestore';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, db } from '@/src/firebase';
@@ -125,6 +126,7 @@ export default function ProjectsScreen() {
             <Pressable onPress={() => setSelected(null)}><Text style={{ color: brown, fontWeight: '800', padding: 8 }}>Close ✕</Text></Pressable>
           </View>
           {selected && <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+            {!!selected.coverUrl && <Image source={{ uri: selected.coverUrl.startsWith('http') ? selected.coverUrl : origin + selected.coverUrl }} style={{ width: '100%', height: 190, borderRadius: 16, marginBottom: 20, backgroundColor: '#EEE9E0' }} resizeMode="cover" />}
             <Text style={{ color: '#8A755B', fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>{selected.category?.toUpperCase()}</Text>
             <Text style={{ color: '#292720', fontSize: 25, fontWeight: '800', marginTop: 9 }}>{selected.title}</Text>
             <Text style={{ color: '#77736B', fontSize: 12, marginTop: 8 }}>{selected.authorName}{selected.department ? ' · ' + selected.department : ''}</Text>
@@ -133,7 +135,7 @@ export default function ProjectsScreen() {
               <Pressable onPress={() => react('like')} disabled={busy} style={{ borderWidth: 1, borderColor: '#E5DED2', borderRadius: 12, padding: 12, flex: 1 }}><Text style={{ color: brown, textAlign: 'center', fontWeight: '800' }}>{liked ? '♥ Liked' : '♡ Like'} · {selected.likeCount || 0}</Text></Pressable>
               <Pressable onPress={() => react('endorse')} disabled={busy} style={{ borderWidth: 1, borderColor: '#E5DED2', borderRadius: 12, padding: 12, flex: 1 }}><Text style={{ color: brown, textAlign: 'center', fontWeight: '800' }}>{endorsed ? '✦ Endorsed' : '✧ Endorse'} · {selected.endorsementCount || 0}</Text></Pressable>
             </View>
-            {!!selected.pdfKey && <Pressable onPress={() => setNotice('The project document viewer is not available in this first mobile release. Open the project on the website to view its PDF.')} style={{ backgroundColor: '#76552F', borderRadius: 12, padding: 14, marginTop: 12 }}><Text style={{ color: 'white', textAlign: 'center', fontWeight: '800' }}>View project document</Text></Pressable>}
+            {!!selected.pdfKey && <Pressable onPress={() => void Linking.openURL(origin + '/api/projects/pdf?projectId=' + selected.id).catch(() => setNotice('The project PDF could not be opened.'))} style={{ backgroundColor: '#76552F', borderRadius: 12, padding: 14, marginTop: 12 }}><Text style={{ color: 'white', textAlign: 'center', fontWeight: '800' }}>Open project PDF ↗</Text></Pressable>}
             {!!notice && <Text style={{ color: '#A33B32', fontSize: 12, marginTop: 12 }}>{notice}</Text>}
             <Text style={{ color: '#292720', fontSize: 18, fontWeight: '800', marginTop: 28, marginBottom: 12 }}>Discussion</Text>
             {comments.map(comment => <View key={comment.id} style={{ backgroundColor: '#FFFEFC', borderRadius: 12, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: '#ECE8E0' }}><Text style={{ color: '#292720', fontWeight: '800', fontSize: 12 }}>{comment.authorName}</Text><Text style={{ color: '#555149', fontSize: 13, lineHeight: 19, marginTop: 5 }}>{comment.text}</Text></View>)}
