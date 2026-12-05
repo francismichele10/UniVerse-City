@@ -4,6 +4,9 @@
     "slug": "universe-city",
     "scheme": "universecity",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
