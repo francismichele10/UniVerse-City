@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import {
   addDoc, collection, deleteDoc, doc, getDoc, limit, onSnapshot, orderBy,
-  query, serverTimestamp, where,
+  query, serverTimestamp, setDoc, where,
 } from 'firebase/firestore';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { auth, db } from '@/src/firebase';
@@ -84,7 +84,7 @@ export default function CommunityScreen() {
     try {
       const existing = await getDoc(ref);
       if (existing.exists()) await deleteDoc(ref);
-      else await addDoc(collection(db, 'communityPosts', post.id, 'likes'), { uid: user.uid, createdAt: serverTimestamp() });
+      else await setDoc(ref, { uid: user.uid, createdAt: serverTimestamp() });
     } catch { setError('Your like could not be saved. Please try again.'); }
   }
 
