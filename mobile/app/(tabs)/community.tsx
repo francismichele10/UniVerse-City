@@ -107,13 +107,16 @@ export default function CommunityScreen() {
     finally { setBusy(false); }
   }
 
-  function showComments(post: CommunityPost) {
-    if (commentFor === post.id) { setCommentFor(null); return; }
-    setCommentFor(post.id);
-    const q = query(collection(db, 'communityPosts', post.id, 'comments'), orderBy('createdAt', 'asc'), limit(30));
+  useEffect(() => {
+    if (!commentFor) return;
+    const q = query(collection(db, 'communityPosts', commentFor, 'comments'), orderBy('createdAt', 'asc'), limit(30));
     return onSnapshot(q, snap => setComments(current => ({
-      ...current, [post.id]: snap.docs.map(item => ({ id: item.id, ...item.data() } as { id: string; text: string; authorName: string })),
+      ...current, [commentFor]: snap.docs.map(item => ({ id: item.id, ...item.data() } as { id: string; text: string; authorName: string })),
     })));
+  }, [commentFor]);
+
+  function showComments(post: CommunityPost) {
+    setCommentFor(current => current === post.id ? null : post.id);
   }
 
   return (
