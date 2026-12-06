@@ -452,7 +452,7 @@ export function CommunityFeed() {
         </section>
       </div>}
 
-      {activePost && <CommentDrawer post={activePost} profile={profiles[activePost.authorUid]} user={user} ownProfile={ownProfile} focusInput={focusCommentInput} onClose={() => { setActivePost(null); setFocusCommentInput(false); if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }} onSignIn={handleSignIn} onCommentAdded={() => setCommentCounts(current => ({ ...current, [activePost.id]: (current[activePost.id] || 0) + 1 }))}/>
+      {activePost && <CommentDrawer post={activePost} profile={profiles[activePost.authorUid]} user={user} ownProfile={ownProfile} focusInput={focusCommentInput} onClose={() => { setActivePost(null); setFocusCommentInput(false); if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }} onSignIn={handleSignIn} onCommentAdded={() => setCommentCounts(current => ({ ...current, [activePost.id]: (current[activePost.id] || 0) + 1 }))}/>}
     </div>
   );
 }
