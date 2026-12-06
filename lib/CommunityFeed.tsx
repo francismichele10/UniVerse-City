@@ -402,6 +402,7 @@ export function CommunityFeed() {
                   <button type="button" onClick={() => void handleShare(post)} aria-label="Share post" className="inline-flex items-center text-gray-500 hover:text-[#1D9BF0]"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6"/></svg></button>
                 </div>
                 {user?.uid === post.authorUid && deletingId === post.id && <p className="mt-1 text-[11px] text-gray-500">Deleting post…</p>}
+                {activePost?.id === post.id && <CommentDrawer post={post} profile={profiles[post.authorUid]} user={user} ownProfile={ownProfile} focusInput={focusCommentInput} onClose={() => { setActivePost(null); setFocusCommentInput(false); if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }} onSignIn={handleSignIn} onCommentAdded={() => setCommentCounts(current => ({ ...current, [post.id]: (current[post.id] || 0) + 1 }))}/>}
               </div>
             </article>)}
           </div>}
@@ -452,7 +453,6 @@ export function CommunityFeed() {
         </section>
       </div>}
 
-      {activePost && <CommentDrawer post={activePost} profile={profiles[activePost.authorUid]} user={user} ownProfile={ownProfile} focusInput={focusCommentInput} onClose={() => { setActivePost(null); setFocusCommentInput(false); if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }} onSignIn={handleSignIn} onCommentAdded={() => setCommentCounts(current => ({ ...current, [activePost.id]: (current[activePost.id] || 0) + 1 }))}/>}
     </div>
   );
 }
@@ -461,7 +461,6 @@ function CommentDrawer({ post, profile, user, ownProfile, focusInput, onClose, o
   post: CommunityPost; profile?: CommunityProfile; user: User | null; ownProfile: CommunityProfile | null; focusInput: boolean;
   onClose: () => void; onSignIn: () => Promise<void>; onCommentAdded: () => void;
 }) {
-  const [size] = useState<'full'>('full');
   const [comments, setComments] = useState<CommunityComment[]>([]);
   const [commentProfiles, setCommentProfiles] = useState<Record<string, CommunityProfile>>({});
   const [commentLikes, setCommentLikes] = useState<Record<string, number>>({});
@@ -471,9 +470,6 @@ function CommentDrawer({ post, profile, user, ownProfile, focusInput, onClose, o
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [dragStart, setDragStart] = useState<number | null>(null);
-  const [dragOffset, setDragOffset] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (focusInput && user) { const timer = window.setTimeout(() => commentInputRef.current?.focus(), 180); return () => window.clearTimeout(timer); } }, [focusInput, user]);
 
@@ -507,11 +503,9 @@ function CommentDrawer({ post, profile, user, ownProfile, focusInput, onClose, o
 
   useEffect(() => { void loadComments(); }, [loadComments]);
   useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
-    return () => { document.body.style.overflow = previous; window.removeEventListener('keydown', onKey); };
+    return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
   const roots = useMemo(() => comments.filter(comment => !comment.parentId), [comments]);
@@ -565,28 +559,10 @@ function CommentDrawer({ post, profile, user, ownProfile, focusInput, onClose, o
     </div>;
   }
 
-  return <div className="fixed inset-0 z-[90] flex items-end justify-center bg-[#17212b]/35 backdrop-blur-[3px] sm:items-center sm:p-6" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <section role="dialog" aria-modal="true" aria-label="Comments" style={{ transform: dragOffset ? `translateY(${Math.max(0, dragOffset)}px)` : undefined, transition: isDragging ? 'none' : 'transform 280ms cubic-bezier(.22,1,.36,1), height 280ms cubic-bezier(.22,1,.36,1)' }} className={`flex w-full flex-col overflow-hidden rounded-t-[24px] border border-[#e5e9ed] bg-white shadow-[0_24px_80px_rgba(20,32,44,.22)] will-change-transform sm:max-w-[620px] sm:rounded-[22px] h-[88dvh] max-h-[760px] sm:h-[82vh]`}>
-      <div className="shrink-0 border-b border-rule">
-        <div
-          className="flex h-9 touch-none cursor-grab items-center justify-center active:cursor-grabbing sm:hidden"
-          onPointerDown={event => { setDragStart(event.clientY); setIsDragging(true); event.currentTarget.setPointerCapture(event.pointerId); }}
-          onPointerMove={event => { if (dragStart !== null) setDragOffset(event.clientY - dragStart); }}
-          onPointerUp={event => {
-            if (dragStart === null) return;
-            const delta = event.clientY - dragStart;
-            if (delta > 90) onClose();
-            setDragStart(null); setDragOffset(0); setIsDragging(false);
-          }}
-          onPointerCancel={() => { setDragStart(null); setDragOffset(0); setIsDragging(false); }}
-        >
-          <span className="h-1.5 w-10 rounded-full bg-[#c9c1b4]"/>
-        </div>
-        <div className="flex items-center justify-between px-4 pb-3 pt-1 sm:px-5 sm:py-4">
-          <button onClick={onClose} className="text-sm text-muted sm:hidden">Close</button>
-          <div className="flex-1 text-center sm:text-left"><h2 className="text-[15px] font-bold tracking-tight text-[#17212b]">Post discussion</h2><p className="text-[11px] text-[#82909c]">{comments.length} {comments.length === 1 ? 'comment' : 'comments'}</p></div>
-          <button onClick={onClose} aria-label="Close comments" className="hidden text-xl leading-none text-muted sm:block">×</button>
-        </div>
+  return <section aria-label="Comments" className="mt-3 overflow-hidden border-t border-[#e7ebef] bg-white">
+      <div className="flex items-center justify-between border-b border-[#edf0f2] py-3">
+        <div><h3 className="text-[14px] font-bold text-[#17212b]">Comments</h3><p className="text-[11px] text-[#82909c]">{comments.length} {comments.length === 1 ? 'reply' : 'replies'}</p></div>
+        <button onClick={onClose} aria-label="Close comments" className="rounded-full px-3 py-1.5 text-xs font-semibold text-[#536471] hover:bg-[#f3f4f5]">Hide</button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5">
         <div className="flex gap-3 border-b border-[#edf0f2] py-4">
@@ -606,6 +582,5 @@ function CommentDrawer({ post, profile, user, ownProfile, focusInput, onClose, o
           <button onClick={() => void submitComment()} disabled={!draft.trim() || sending} className="shrink-0 rounded-full bg-[#172b3d] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#29445b] disabled:opacity-40">{sending ? '…' : 'Post'}</button>
         </div>
       </div>
-    </section>
-  </div>;
+    </section>;
 }
