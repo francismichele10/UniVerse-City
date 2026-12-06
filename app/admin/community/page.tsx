@@ -7,6 +7,7 @@ import {
   type DocumentData, type QueryDocumentSnapshot,
 } from 'firebase/firestore/lite';
 import { db } from '@/lib/firebase';
+import { removeCommunityPost } from '@/lib/community';
 import { auth } from '@/lib/firebaseAuth';
 
 type CommunityPost = {
@@ -117,7 +118,7 @@ export default function AdminCommunityPage() {
     if (!window.confirm('Permanently delete this Community post?')) return;
     setBusyId(post.id); setError('');
     try {
-      await deleteDoc(doc(db, 'communityPosts', post.id));
+      await removeCommunityPost(post.id);
       await addDoc(collection(db, 'moderationLogs'), {
         actorEmail: auth.currentUser?.email || '',
         action: 'community_post_deleted',
