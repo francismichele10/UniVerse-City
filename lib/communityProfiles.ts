@@ -1,7 +1,7 @@
 import { doc, getDoc, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore/lite';
 import { db } from '@/lib/firebase';
 
-export type CommunityProfile = { uid: string; displayName: string; username: string; photoURL: string | null; verified: boolean; createdAt?: unknown; updatedAt?: unknown };
+export type CommunityProfile = { uid: string; displayName: string; username: string; photoURL: string | null; photoKey?: string | null; verified: boolean; createdAt?: unknown; updatedAt?: unknown };
 
 export function normalizeUsername(value: string) { return value.trim().replace(/^@/, '').toLowerCase(); }
 
@@ -34,7 +34,7 @@ export async function createCommunityProfile(uid: string, displayName: string, u
 
 export async function refreshCommunityPhoto(uid: string, photoURL: string | null) {
   const profile = await getCommunityProfile(uid);
-  if (!profile || profile.photoURL === (photoURL || null)) return profile;
+  if (!profile || profile.photoKey || profile.photoURL === (photoURL || null)) return profile;
   await updateDoc(doc(db, 'communityProfiles', uid), { photoURL: photoURL || null, updatedAt: serverTimestamp() });
   return { ...profile, photoURL: photoURL || null };
 }
