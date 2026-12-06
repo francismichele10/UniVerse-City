@@ -72,6 +72,7 @@ Configure these Vercel Production environment variables before enabling
 automatic deletion:
 
 - `CRON_SECRET`: a long, random secret used to authenticate the scheduled route.
+- `COMMUNITY_R2_CLEANUP_ENABLED=true`: enable deletion only after the service account and dry-run have been verified. Until then the scheduled route safely reports that it is disabled.
 - `FIREBASE_SERVICE_ACCOUNT_JSON`: the complete JSON key for a Google Cloud
   service account with the **Cloud Datastore Viewer** role on the Firebase
   project. Keep this secret in Vercel only; never commit it.
