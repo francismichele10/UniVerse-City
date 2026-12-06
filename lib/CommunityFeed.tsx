@@ -155,7 +155,7 @@ export function CommunityFeed() {
 
   useEffect(() => {
     let active = true;
-    const ids = Array.from(new Set(posts.map(post => post.authorUid))).filter(uid => !profiles[uid]);
+    const ids = Array.from(new Set(posts.flatMap(post => [post.authorUid, post.quotePost?.authorUid].filter((uid): uid is string => Boolean(uid))))).filter(uid => !profiles[uid]);
     if (ids.length) Promise.all(ids.map(async uid => [uid, await getCommunityProfile(uid)] as const)).then(rows => {
       if (!active) return;
       setProfiles(current => { const next = { ...current }; rows.forEach(([uid, profile]) => { if (profile) next[uid] = profile; }); return next; });
@@ -390,7 +390,7 @@ export function CommunityFeed() {
 
                 <p className="mt-0.5 whitespace-pre-wrap break-words text-[14px] leading-[19px] text-gray-900">{post.text}</p>
                 {post.imageUrl && <img src={post.imageUrl} alt="Post attachment" style={{ width: "100%", height: "auto", maxHeight: 420 }} className="mt-3 rounded-2xl border border-gray-100 object-cover" />}
-                {post.quotePost && <div className="mt-3 rounded-2xl border border-gray-200 p-3"><p className="text-xs font-semibold text-gray-700">{post.quotePost.authorName}</p><p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{post.quotePost.text}</p></div>}
+                {post.quotePost && <div className="mt-3 rounded-2xl border border-gray-200 p-3"><div className="flex items-center gap-2">{profiles[post.quotePost.authorUid]?.username ? <Link href={`/community/u/${profiles[post.quotePost.authorUid].username}`} className="text-xs font-semibold text-gray-700 hover:underline">{profiles[post.quotePost.authorUid]?.displayName || post.quotePost.authorName}</Link> : <p className="text-xs font-semibold text-gray-700">{post.quotePost.authorName}</p>}{profiles[post.quotePost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5"/>}</div><p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{post.quotePost.text}</p></div>}
                 {Boolean(post.editedAt) && <span className="mt-0.5 inline-block text-[11px] text-gray-500">Edited</span>}
 
                 <div className="mt-2 flex items-center justify-between pr-1 text-gray-500">
@@ -542,9 +542,9 @@ function CommentDrawer({ post, profile, user, ownProfile, onClose, onSignIn, onC
     const children = replies.filter(reply => reply.parentId === comment.id);
     return <div key={comment.id} className={isReply ? 'ml-5 border-l border-[#e9e2d6] pl-2 sm:ml-7 sm:pl-3' : ''}>
       <div className={isReply ? 'flex gap-2 py-1.5' : 'flex gap-2.5 py-2.5'}>
-        <Avatar name={comment.authorName} photoURL={comment.authorPhotoURL} size="small"/>
+        {commentProfiles[comment.authorUid]?.username ? <Link href={`/community/u/${commentProfiles[comment.authorUid].username}`} aria-label={`Open ${commentProfiles[comment.authorUid].displayName} profile`} className="shrink-0 rounded-full"><Avatar name={commentProfiles[comment.authorUid]?.displayName || comment.authorName} photoURL={commentProfiles[comment.authorUid]?.photoURL || comment.authorPhotoURL} size="small"/></Link> : <Avatar name={comment.authorName} photoURL={comment.authorPhotoURL} size="small"/>}
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="inline-flex flex-wrap items-center gap-1.5 break-words text-[13px] font-semibold text-ink">{commentProfiles[comment.authorUid]?.displayName || comment.authorName}{commentProfiles[comment.authorUid]?.verified && <VerificationBadge className="inline-block h-3.5 w-3.5"/>}</span><span className="text-[10px] text-muted">{formatRelativeTime(comment.createdAt)}</span></div>
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="inline-flex flex-wrap items-center gap-1.5 break-words text-[13px] font-semibold text-ink">{commentProfiles[comment.authorUid]?.username ? <Link href={`/community/u/${commentProfiles[comment.authorUid].username}`} className="hover:underline">{commentProfiles[comment.authorUid]?.displayName || comment.authorName}</Link> : (commentProfiles[comment.authorUid]?.displayName || comment.authorName)}{commentProfiles[comment.authorUid]?.verified && <VerificationBadge className="inline-block h-3.5 w-3.5"/>}</span><span className="text-[10px] text-muted">{formatRelativeTime(comment.createdAt)}</span></div>
           <p className="mt-1 whitespace-pre-wrap break-words text-[13px] leading-5 text-[#45443e]">{comment.text}</p>
           <div className="mt-1.5 flex items-center gap-3 text-[11px] text-muted">
             {!isReply && <button onClick={() => { setReplyTo(comment); setDraft(''); document.getElementById('community-comment-input')?.focus(); }} className="hover:text-[#8b6536]">Reply</button>}
