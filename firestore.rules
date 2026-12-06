@@ -351,7 +351,8 @@ service cloud.firestore {
     }
 
     match /interviews/{interviewId} {
-      allow read: if resource.data.status == 'published' || isAdmin();
+      allow read: if resource.data.status == 'published' || isAdmin()
+        || (request.auth != null && resource.data.authorUid == request.auth.uid);
       allow create, update, delete: if isAdmin();
     }
 
