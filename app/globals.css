@@ -894,3 +894,12 @@ main {
 .community-page .community-compose-sheet button {
   border-radius: 9999px;
 }
+
+
+/* UniVerse-City Community: focused single-column desktop layout */
+.community-page .community-layout { display:block !important; width:min(calc(100% - 32px),820px) !important; max-width:820px !important; margin:0 auto !important; padding:0 0 64px !important; }
+.community-page .community-left-rail,.community-page .community-right-rail { display:none !important; }
+.community-page .community-timeline { width:100% !important; max-width:820px !important; margin:0 auto !important; }
+.community-page .community-topbar a[aria-label^="Open "] { width:44px !important; height:44px !important; min-width:44px !important; }
+.community-page .community-topbar a[aria-label^="Open "] img { width:44px !important; height:44px !important; }
+@media (max-width:700px) { .community-page .community-layout { width:100% !important; padding-bottom:64px !important; } .community-page .community-topbar a[aria-label^="Open "] { width:40px !important; height:40px !important; min-width:40px !important; } .community-page .community-topbar a[aria-label^="Open "] img { width:40px !important; height:40px !important; } }
