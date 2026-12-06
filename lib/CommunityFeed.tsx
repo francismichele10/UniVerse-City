@@ -17,6 +17,7 @@ import { signInReader, watchReaderAuth } from '@/lib/readerAuth';
 import { formatRelativeTime } from '@/lib/date';
 import { getCommunityProfile, type CommunityProfile } from '@/lib/communityProfiles';
 import { VerificationBadge } from '@/lib/VerificationBadge';
+import { SiteAccountButton } from '@/lib/SiteAccountButton';
 
 type CommunityComment = {
   id: string; text: string; authorUid: string; authorName: string;
@@ -442,14 +443,19 @@ export function CommunityFeed() {
         </footer>
       </main>
 
-      {authChecked && !activePost && <button type="button" onClick={() => {
-        if (!user) { void handleSignIn(); return; }
-        if (!ownProfile) return;
-        setEditingPost(null); setText(''); setComposerOpen(true);
-      }} aria-label="Create a post"
-        className="fixed bottom-5 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-[#1D9BF0] text-white shadow-lg transition hover:bg-[#1a8cd8]">
-        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
-      </button>}
+      {authChecked && !activePost && !composerOpen && <nav aria-label="Community quick actions" className="community-floating-nav fixed bottom-[max(22px,env(safe-area-inset-bottom))] left-1/2 z-[80] flex -translate-x-1/2 items-center gap-3 rounded-full border border-[#e5eaf0] bg-white/95 px-3 py-2 shadow-[0_10px_35px_rgba(23,43,61,.20)] backdrop-blur-xl">
+        <button type="button" onClick={() => {
+          if (!user) { void handleSignIn(); return; }
+          if (!ownProfile) return;
+          setEditingPost(null); setText(''); setComposerOpen(true);
+        }} aria-label="Create a post" title="Create a post"
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-[#1D9BF0] text-white shadow-sm transition hover:bg-[#1688d2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D9BF0] focus-visible:ring-offset-2">
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#e5eaf0] bg-[#f7f9fb]">
+          {user ? <SiteAccountButton /> : <button type="button" onClick={() => void handleSignIn()} aria-label="Sign in to open your profile" className="flex h-11 w-11 items-center justify-center rounded-full text-[#536471] hover:bg-[#edf2f6]"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c.8-4 3.3-6 7.5-6s6.7 2 7.5 6"/></svg></button>}
+        </div>
+      </nav>}
 
       {composerOpen && <div className="community-compose-sheet fixed inset-0 z-[90] flex h-[100dvh] flex-col bg-white text-[#0f1419]" role="dialog" aria-modal="true" aria-labelledby="compose-title">
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#eff3f4] px-4">
