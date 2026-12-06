@@ -16,7 +16,6 @@ import { signInReader, watchReaderAuth } from '@/lib/readerAuth';
 import { formatRelativeTime } from '@/lib/date';
 import { getCommunityProfile, type CommunityProfile } from '@/lib/communityProfiles';
 import { VerificationBadge } from '@/lib/VerificationBadge';
-import { uploadImageToCloudinary } from '@/lib/cloudinary';
 
 type CommunityComment = {
   id: string; text: string; authorUid: string; authorName: string;
@@ -56,6 +55,8 @@ export function CommunityFeed() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [text, setText] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [imageKey, setImageKey] = useState('');
+  const [keyboardInset, setKeyboardInset] = useState(0);
   const [imagePreview, setImagePreview] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [quotedPost, setQuotedPost] = useState<CommunityPost | null>(null);
@@ -152,6 +153,25 @@ export function CommunityFeed() {
   useEffect(() => { void loadFirstPage(); }, [loadFirstPage]);
 
   useEffect(() => {
+    if (!composerOpen) { setKeyboardInset(0); return; }
+    const viewport = window.visualViewport;
+    const updateInset = () => {
+      const visibleHeight = viewport?.height ?? window.innerHeight;
+      const offsetTop = viewport?.offsetTop ?? 0;
+      setKeyboardInset(Math.max(0, Math.round(window.innerHeight - visibleHeight - offsetTop)));
+    };
+    updateInset();
+    viewport?.addEventListener('resize', updateInset);
+    viewport?.addEventListener('scroll', updateInset);
+    window.addEventListener('resize', updateInset);
+    return () => {
+      viewport?.removeEventListener('resize', updateInset);
+      viewport?.removeEventListener('scroll', updateInset);
+      window.removeEventListener('resize', updateInset);
+    };
+  }, [composerOpen]);
+
+  useEffect(() => {
     let active = true;
     const ids = Array.from(new Set(posts.map(post => post.authorUid))).filter(uid => !profiles[uid]);
     if (ids.length) Promise.all(ids.map(async uid => [uid, await getCommunityProfile(uid)] as const)).then(rows => {
@@ -168,6 +188,16 @@ export function CommunityFeed() {
     finally { setSigningIn(false); }
   }
 
+  async function deleteCommunityImage(key: string) {
+    if (!user || !key) return;
+    const token = await user.getIdToken();
+    const response = await fetch(`/api/community/media?key=${encodeURIComponent(key)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok && response.status !== 404) throw new Error(await response.text() || 'Could not remove the image from Cloudflare R2.');
+  }
+
   async function handlePublish() {
     if (!user) { await handleSignIn(); return; }
     if (!ownProfile || !text.trim() || publishing) return;
@@ -175,8 +205,9 @@ export function CommunityFeed() {
     try {
       let uploadedImageUrl = imageUrl;
       if (imagePreview && !uploadedImageUrl) throw new Error('Please wait for the image upload to finish.');
-      await publishCommunityPost({ text, authorUid: user.uid, authorName: ownProfile.displayName, authorPhotoURL: ownProfile.photoURL, imageUrl: uploadedImageUrl || null, quotePost: quotedPost ? { id: quotedPost.id, text: quotedPost.text, authorUid: quotedPost.authorUid, authorName: quotedPost.authorName, authorPhotoURL: quotedPost.authorPhotoURL } : null });
-      setText(''); setImageUrl(''); setImagePreview(''); setQuotedPost(null); setComposerOpen(false); await loadFirstPage();
+      await publishCommunityPost({ text, authorUid: user.uid, authorName: ownProfile.displayName, authorPhotoURL: ownProfile.photoURL, imageUrl: uploadedImageUrl || null, imageKey: imageKey || null, quotePost: quotedPost ? { id: quotedPost.id, text: quotedPost.text, authorUid: quotedPost.authorUid, authorName: quotedPost.authorName, authorPhotoURL: quotedPost.authorPhotoURL } : null });
+      if (imagePreview) URL.revokeObjectURL(imagePreview);
+      setText(''); setImageUrl(''); setImageKey(''); setImagePreview(''); setQuotedPost(null); setComposerOpen(false); await loadFirstPage();
     } catch (err) {
       const code = (err as { code?: string })?.code;
       setError(code === 'permission-denied'
@@ -211,14 +242,38 @@ export function CommunityFeed() {
 
   async function handleImageSelect(file?: File) {
     if (!file) return;
+    if (!user) { await handleSignIn(); return; }
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { setError('Choose a JPG, PNG or WebP image.'); return; }
     if (file.size > 5 * 1024 * 1024) { setError('Images must be 5 MB or smaller.'); return; }
     setUploadingImage(true); setError('');
     const preview = URL.createObjectURL(file);
-    setImagePreview(preview); setImageUrl('');
-    try { const url = await uploadImageToCloudinary(file); setImageUrl(url); }
-    catch (err) { setImagePreview(''); setError((err as Error).message || 'Image upload failed.'); }
-    finally { setUploadingImage(false); }
+    try {
+      if (imageKey) await deleteCommunityImage(imageKey);
+      const token = await user.getIdToken();
+      const response = await fetch('/api/community/media?kind=post', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': file.type },
+        body: file,
+      });
+      if (!response.ok) throw new Error(await response.text() || 'Image upload failed.');
+      const uploaded = await response.json() as { key: string; url: string };
+      if (imagePreview) URL.revokeObjectURL(imagePreview);
+      setImagePreview(preview);
+      setImageUrl(uploaded.url);
+      setImageKey(uploaded.key);
+    } catch (err) {
+      URL.revokeObjectURL(preview);
+      setError((err as Error).message || 'Image upload failed.');
+    } finally { setUploadingImage(false); }
+  }
+
+  async function removeSelectedImage() {
+    if (imageKey) {
+      try { await deleteCommunityImage(imageKey); }
+      catch (err) { setError((err as Error).message || 'Could not remove this image.'); return; }
+    }
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+    setImageKey(''); setImageUrl(''); setImagePreview('');
   }
 
   async function handleLike(postId: string) {
@@ -298,8 +353,15 @@ export function CommunityFeed() {
   async function handleDelete(postId: string) {
     if (!confirm('Delete this post?')) return;
     setDeletingId(postId); setError('');
-    try { await removeCommunityPost(postId); setPosts(current => current.filter(post => post.id !== postId)); }
-    catch { setError('That post could not be deleted.'); }
+    try {
+      const target = posts.find(post => post.id === postId);
+      await removeCommunityPost(postId);
+      setPosts(current => current.filter(post => post.id !== postId));
+      if (target?.imageKey) {
+        try { await deleteCommunityImage(target.imageKey); }
+        catch { setNotice('The post was deleted, but its image could not be removed from Cloudflare R2 automatically.'); }
+      }
+    } catch { setError('That post could not be deleted.'); }
     finally { setDeletingId(null); }
   }
 
@@ -407,7 +469,7 @@ export function CommunityFeed() {
 
       {composerOpen && <div className="community-compose-sheet fixed inset-0 z-[90] flex h-[100dvh] flex-col bg-white text-[#0f1419]" role="dialog" aria-modal="true" aria-labelledby="compose-title">
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#eff3f4] px-4">
-          <button type="button" onClick={() => { setComposerOpen(false); setEditingPost(null); setText(''); setImageUrl(''); setImagePreview(''); setQuotedPost(null); }} className="text-[15px] text-[#0f1419]">Cancel</button>
+          <button type="button" onClick={() => { if (imageKey) void deleteCommunityImage(imageKey).catch(console.error); if (imagePreview) URL.revokeObjectURL(imagePreview); setComposerOpen(false); setEditingPost(null); setText(''); setImageUrl(''); setImageKey(''); setImagePreview(''); setQuotedPost(null); }} className="text-[15px] text-[#0f1419]">Cancel</button>
           <h2 id="compose-title" className="sr-only">{editingPost ? 'Edit post' : 'Create post'}</h2>
           <button type="button" onClick={() => void (editingPost ? handleEditPost() : handlePublish())} disabled={!text.trim() || publishing || uploadingImage} className="rounded-full bg-[#1D9BF0] px-5 py-2 text-sm font-bold text-white disabled:opacity-50">{publishing ? 'Posting…' : editingPost ? 'Save' : 'Post'}</button>
         </div>
@@ -415,11 +477,11 @@ export function CommunityFeed() {
           <Avatar name={ownProfile?.displayName || 'You'} photoURL={ownProfile?.photoURL} size="post" />
           <div className="min-w-0 flex-1">
             <textarea autoFocus value={text} onChange={event => setText(event.target.value.slice(0, COMMUNITY_POST_MAX_LENGTH))} onInput={event => { event.currentTarget.style.height = "auto"; event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`; }} maxLength={COMMUNITY_POST_MAX_LENGTH} placeholder="What's happening?" className="min-h-[180px] w-full resize-none border-0 bg-transparent p-0 text-[17px] leading-6 text-[#0f1419] outline-none placeholder:text-[#536471]" />
-            {imagePreview && <div className="relative mt-3"><img src={imagePreview} alt="Selected upload preview" className="max-h-[360px] w-full rounded-2xl object-cover" /><button type="button" onClick={() => { setImagePreview(''); setImageUrl(''); }} aria-label="Remove image" className="absolute right-2 top-2 rounded-full bg-black/70 px-3 py-1 text-sm text-white">×</button>{uploadingImage && <p className="mt-1 text-xs text-[#536471]">Uploading image…</p>}</div>}
+            {imagePreview && <div className="relative mt-3"><img src={imagePreview} alt="Selected upload preview" className="max-h-[360px] w-full rounded-2xl object-cover" /><button type="button" onClick={() => void removeSelectedImage()} aria-label="Remove image" className="absolute right-2 top-2 rounded-full bg-black/70 px-3 py-1 text-sm text-white">×</button>{uploadingImage && <p className="mt-1 text-xs text-[#536471]">Uploading image…</p>}</div>}
             {quotedPost && <div className="mt-3 overflow-hidden rounded-2xl border border-[#cfd9de] p-3"><div className="flex items-center justify-between"><span className="text-sm font-bold">{quotedPost.authorName}</span><button type="button" onClick={() => setQuotedPost(null)} className="text-xs text-[#536471]">Remove</button></div><p className="mt-1 line-clamp-4 whitespace-pre-wrap text-sm text-[#536471]">{quotedPost.text}</p></div>}
           </div>
         </div>
-        <div className="sticky bottom-0 flex shrink-0 items-center justify-between border-t border-[#eff3f4] bg-white px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+        <div style={{ marginBottom: keyboardInset ? `${keyboardInset}px` : undefined }} className="sticky bottom-0 flex shrink-0 items-center justify-between border-t border-[#eff3f4] bg-white px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
           <label className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#1D9BF0] hover:bg-[#e8f5fd]" aria-label="Add image"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg><input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={event => { void handleImageSelect(event.target.files?.[0]); event.currentTarget.value=''; }} /></label>
           <div className="relative flex h-8 w-8 items-center justify-center"><svg viewBox="0 0 36 36" className="h-8 w-8 -rotate-90"><circle cx="18" cy="18" r="15" fill="none" stroke="#eff3f4" strokeWidth="3"/><circle cx="18" cy="18" r="15" fill="none" stroke={text.length > 260 ? '#F4212E' : '#1D9BF0'} strokeWidth="3" strokeLinecap="round" strokeDasharray={94.25} strokeDashoffset={94.25 * (1 - text.length / COMMUNITY_POST_MAX_LENGTH)} /></svg><span className="absolute text-[9px] text-[#536471]">{COMMUNITY_POST_MAX_LENGTH - text.length}</span></div>
         </div>
