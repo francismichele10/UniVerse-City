@@ -453,7 +453,7 @@ export function CommunityFeed() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-4 pb-28 pt-20 sm:px-6 sm:pt-20">
+      <main className="mx-auto max-w-3xl px-4 pb-28 pt-28 sm:px-6 sm:pt-24">
         {notice && <p role="status" className="mb-4 rounded-xl border border-[#d8c7aa] bg-[#f6efdf] px-4 py-3 text-sm text-[#65491f]">{notice}<button type="button" onClick={() => setNotice('')} className="ml-2 font-semibold underline">Dismiss</button></p>}
         {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
@@ -470,7 +470,7 @@ export function CommunityFeed() {
         </div>
           : posts.length === 0 ? <div className="rounded-[24px] border border-dashed border-[#d8c7aa] bg-[#fffaf2] px-5 py-14 text-center"><p className="font-serif text-2xl text-[#3e2b19]">It’s quiet in here. For now.</p><p className="mt-2 text-sm leading-6 text-[#81786c]">Be the first to start a conversation with other students.</p></div>
           : <div className="space-y-0">
-            {posts.map(post => <article id={`post-${post.id}`} key={post.id} onClick={() => openComments(post)} className="flex cursor-pointer items-start gap-3 border-b border-gray-100 bg-white px-4 py-6 transition-colors hover:bg-[#fcfcfc] sm:px-5 sm:py-7">
+            {posts.map(post => <article id={`post-${post.id}`} key={post.id} onClick={() => openComments(post)} className="scroll-mt-24 flex cursor-pointer items-start gap-3 border-b border-gray-100 bg-white px-4 py-6 transition-colors hover:bg-[#fcfcfc] sm:scroll-mt-20 sm:px-5 sm:py-7">
               {profiles[post.authorUid]?.username ? <Link href={`/community/u/${profiles[post.authorUid].username}`} aria-label={`Open ${profiles[post.authorUid].displayName} profile`} onClick={event => event.stopPropagation()} className="shrink-0 rounded-full"><Avatar name={profiles[post.authorUid]?.displayName || post.authorName} photoURL={profiles[post.authorUid]?.photoURL || post.authorPhotoURL} size="post"/></Link> : <Avatar name={profiles[post.authorUid]?.displayName || post.authorName} photoURL={profiles[post.authorUid]?.photoURL || post.authorPhotoURL} size="post"/>}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-1">
