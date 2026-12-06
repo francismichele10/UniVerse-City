@@ -34,7 +34,7 @@ function decodePart(value: string) {
 
 async function verifyToken(request: Request): Promise<FirebaseClaims> {
   if (!PROJECT_ID) throw new Error('Firebase project configuration is missing.');
-  const token = request.headers.get('Authorization')?.replace(/^Bearer\\s+/i, '');
+  const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) throw new Error('Sign in is required.');
   const [headerPart, payloadPart, signaturePart] = token.split('.');
   if (!headerPart || !payloadPart || !signaturePart) throw new Error('Invalid sign-in token.');
