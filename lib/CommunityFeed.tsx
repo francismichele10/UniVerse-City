@@ -52,6 +52,7 @@ export function CommunityFeed() {
   const userRef = useRef<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
+  const [unavailableQuoteIds, setUnavailableQuoteIds] = useState<string[]>([]);
   const [cursor, setCursor] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -203,6 +204,22 @@ export function CommunityFeed() {
       window.removeEventListener('resize', updateInset);
     };
   }, [composerOpen]);
+
+  useEffect(() => {
+    let active = true;
+    const quoteIds = Array.from(new Set(posts.map(post => post.quotePost?.id).filter((id): id is string => Boolean(id))));
+    Promise.all(quoteIds.map(async id => {
+      try {
+        const snapshot = await getDoc(doc(db, 'communityPosts', id));
+        return snapshot.exists() ? null : id;
+      } catch {
+        return id;
+      }
+    })).then(results => {
+      if (active) setUnavailableQuoteIds(current => Array.from(new Set([...current, ...results.filter((id): id is string => Boolean(id))])));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [posts]);
 
   useEffect(() => {
     let active = true;
@@ -448,7 +465,7 @@ export function CommunityFeed() {
 
                 <p className="community-post-text mt-2.5 whitespace-pre-wrap break-words text-[14px] leading-5 text-gray-900">{post.text}</p>
                 {post.imageUrl && <img src={post.imageUrl} alt="Post attachment — open discussion" style={{ width: "100%", height: "auto", maxHeight: 420 }} className="mt-3 cursor-pointer rounded-2xl border border-gray-100 object-cover" />}
-                {post.quotePost && <div className="mt-3 rounded-2xl border border-gray-200 p-3"><div className="flex flex-wrap items-center gap-1">{profiles[post.quotePost.authorUid]?.username ? <Link href={`/community/u/${profiles[post.quotePost.authorUid].username}`} onClick={event => event.stopPropagation()} className="text-xs font-semibold text-gray-700 hover:underline">{profiles[post.quotePost.authorUid]?.displayName || post.quotePost.authorName}</Link> : <p className="text-xs font-semibold text-gray-700">{post.quotePost.authorName}</p>}{profiles[post.quotePost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={profiles[post.quotePost.authorUid]?.verificationType}/>}<span className="truncate text-[11px] text-gray-500">@{profiles[post.quotePost.authorUid]?.username || post.quotePost.authorUid.slice(0,8)}</span></div><p className="community-quote-text mt-1 whitespace-pre-wrap text-[13px] leading-[18px] text-gray-800">{post.quotePost.text}</p></div>}
+                {post.quotePost && <div className={`mt-3 rounded-2xl border border-gray-200 p-3 ${unavailableQuoteIds.includes(post.quotePost.id) ? 'bg-gray-50' : ''}`}>{unavailableQuoteIds.includes(post.quotePost.id) ? <p className="text-[13px] leading-[18px] text-gray-500">This Post is Unavailable</p> : <><div className="flex flex-wrap items-center gap-1">{profiles[post.quotePost.authorUid]?.username ? <Link href={`/community/u/${profiles[post.quotePost.authorUid].username}`} onClick={event => event.stopPropagation()} className="text-xs font-semibold text-gray-700 hover:underline">{profiles[post.quotePost.authorUid]?.displayName || post.quotePost.authorName}</Link> : <p className="text-xs font-semibold text-gray-700">{post.quotePost.authorName}</p>}{profiles[post.quotePost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={profiles[post.quotePost.authorUid]?.verificationType}/>}<span className="truncate text-[11px] text-gray-500">@{profiles[post.quotePost.authorUid]?.username || post.quotePost.authorUid.slice(0,8)}</span></div><p className="community-quote-text mt-1 whitespace-pre-wrap text-[13px] leading-[18px] text-gray-800">{post.quotePost.text}</p></>}</div>}
                 {Boolean(post.editedAt) && <span className="mt-0.5 inline-block text-[11px] text-gray-500">Edited</span>}
 
                 <div onClick={event => event.stopPropagation()} className="mt-3 flex items-center justify-between px-1 pr-2 pt-0.5 text-gray-500 sm:mt-3">
