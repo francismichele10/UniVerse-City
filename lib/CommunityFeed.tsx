@@ -338,8 +338,8 @@ export function CommunityFeed() {
         if (!ownProfile) return;
         setEditingPost(null); setText(''); setComposerOpen(true);
       }} aria-label="Create a post"
-        className="fixed bottom-6 right-5 z-40 flex h-16 w-16 items-center justify-center rounded-full border border-[#d4bd98] bg-[#76501f] text-[#fffaf0] shadow-[0_8px_28px_rgba(70,48,22,.25)] transition hover:-translate-y-1 hover:bg-[#5f3f19] sm:bottom-8 sm:right-8 sm:h-[68px] sm:w-[68px]">
-        <QuillIcon/>
+        className="fixed bottom-5 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-[#1D9BF0] text-white shadow-lg transition hover:bg-[#1a8cd8]">
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
       </button>}
 
       {composerOpen && <div className="fixed inset-0 z-[80] flex items-end justify-center bg-[#211b13]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) setComposerOpen(false); }}>
