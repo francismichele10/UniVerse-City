@@ -368,13 +368,10 @@ export function CommunityFeed() {
     if (!confirm('Delete this post?')) return;
     setDeletingId(postId); setError('');
     try {
-      const target = posts.find(post => post.id === postId);
       await removeCommunityPost(postId);
       setPosts(current => current.filter(post => post.id !== postId));
-      if (target?.imageKey) {
-        try { await deleteCommunityImage(target.imageKey); }
-        catch { setNotice('The post was deleted, but its image could not be removed from Cloudflare R2 automatically.'); }
-      }
+      setLikeCounts(current => { const next = { ...current }; delete next[postId]; return next; });
+      setCommentCounts(current => { const next = { ...current }; delete next[postId]; return next; });
     } catch { setError('That post could not be deleted.'); }
     finally { setDeletingId(null); }
   }
@@ -449,9 +446,9 @@ export function CommunityFeed() {
                   </div>
                 </div>
 
-                <p className="mt-2.5 whitespace-pre-wrap break-words text-[14px] leading-6 text-gray-900">{post.text}</p>
+                <p className="community-post-text mt-2.5 whitespace-pre-wrap break-words text-[14px] leading-5 text-gray-900">{post.text}</p>
                 {post.imageUrl && <img src={post.imageUrl} alt="Post attachment — open discussion" style={{ width: "100%", height: "auto", maxHeight: 420 }} className="mt-3 cursor-pointer rounded-2xl border border-gray-100 object-cover" />}
-                {post.quotePost && <div className="mt-3 rounded-2xl border border-gray-200 p-3"><div className="flex flex-wrap items-center gap-1">{profiles[post.quotePost.authorUid]?.username ? <Link href={`/community/u/${profiles[post.quotePost.authorUid].username}`} onClick={event => event.stopPropagation()} className="text-xs font-semibold text-gray-700 hover:underline">{profiles[post.quotePost.authorUid]?.displayName || post.quotePost.authorName}</Link> : <p className="text-xs font-semibold text-gray-700">{post.quotePost.authorName}</p>}{profiles[post.quotePost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={profiles[post.quotePost.authorUid]?.verificationType}/>}<span className="truncate text-[11px] text-gray-500">@{profiles[post.quotePost.authorUid]?.username || post.quotePost.authorUid.slice(0,8)}</span></div><p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{post.quotePost.text}</p></div>}
+                {post.quotePost && <div className="mt-3 rounded-2xl border border-gray-200 p-3"><div className="flex flex-wrap items-center gap-1">{profiles[post.quotePost.authorUid]?.username ? <Link href={`/community/u/${profiles[post.quotePost.authorUid].username}`} onClick={event => event.stopPropagation()} className="text-xs font-semibold text-gray-700 hover:underline">{profiles[post.quotePost.authorUid]?.displayName || post.quotePost.authorName}</Link> : <p className="text-xs font-semibold text-gray-700">{post.quotePost.authorName}</p>}{profiles[post.quotePost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={profiles[post.quotePost.authorUid]?.verificationType}/>}<span className="truncate text-[11px] text-gray-500">@{profiles[post.quotePost.authorUid]?.username || post.quotePost.authorUid.slice(0,8)}</span></div><p className="community-quote-text mt-1 whitespace-pre-wrap text-[13px] leading-[18px] text-gray-800">{post.quotePost.text}</p></div>}
                 {Boolean(post.editedAt) && <span className="mt-0.5 inline-block text-[11px] text-gray-500">Edited</span>}
 
                 <div onClick={event => event.stopPropagation()} className="mt-3 flex items-center justify-between px-1 pr-2 pt-0.5 text-gray-500 sm:mt-3">
@@ -496,9 +493,9 @@ export function CommunityFeed() {
         <div className="flex min-h-0 flex-1 gap-3 overflow-y-auto px-4 py-4">
           <Avatar name={ownProfile?.displayName || 'You'} photoURL={ownProfile?.photoURL} size="post" />
           <div className="min-w-0 flex-1">
-            <textarea autoFocus value={text} onChange={event => setText(event.target.value.slice(0, COMMUNITY_POST_MAX_LENGTH))} onInput={event => { event.currentTarget.style.height = "auto"; event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`; }} maxLength={COMMUNITY_POST_MAX_LENGTH} placeholder="What's happening?" className="min-h-[180px] w-full resize-none border-0 bg-transparent p-0 text-[17px] leading-6 text-[#0f1419] outline-none placeholder:text-[#536471]" />
+            <textarea autoFocus value={text} onChange={event => setText(event.target.value.slice(0, COMMUNITY_POST_MAX_LENGTH))} onInput={event => { event.currentTarget.style.height = "auto"; event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`; }} maxLength={COMMUNITY_POST_MAX_LENGTH} placeholder="What's happening?" className="community-compose-input min-h-[180px] w-full resize-none border-0 bg-transparent p-0 text-[15px] leading-[21px] text-[#0f1419] outline-none placeholder:text-[#536471]" />
             {imagePreview && <div className="relative mt-3"><img src={imagePreview} alt="Selected upload preview" className="max-h-[360px] w-full rounded-2xl object-cover" /><button type="button" onClick={() => void removeSelectedImage()} aria-label="Remove image" className="absolute right-2 top-2 rounded-full bg-black/70 px-3 py-1 text-sm text-white">×</button>{uploadingImage && <p className="mt-1 text-xs text-[#536471]">Uploading image…</p>}</div>}
-            {quotedPost && <div className="mt-3 overflow-hidden rounded-2xl border border-[#cfd9de] p-3"><div className="flex items-center justify-between"><span className="flex min-w-0 items-center gap-1 text-sm font-bold">{profiles[quotedPost.authorUid]?.displayName || quotedPost.authorName}{profiles[quotedPost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={profiles[quotedPost.authorUid]?.verificationType}/>}<span className="truncate text-[11px] font-normal text-[#536471]">@{profiles[quotedPost.authorUid]?.username || quotedPost.authorUid.slice(0,8)}</span></span><button type="button" onClick={() => setQuotedPost(null)} className="text-xs text-[#536471]">Remove</button></div><p className="mt-1 line-clamp-4 whitespace-pre-wrap text-sm text-[#536471]">{quotedPost.text}</p></div>}
+            {quotedPost && <div className="mt-3 overflow-hidden rounded-2xl border border-[#cfd9de] p-3"><div className="flex items-center justify-between"><span className="flex min-w-0 items-center gap-1 text-sm font-bold">{profiles[quotedPost.authorUid]?.displayName || quotedPost.authorName}{profiles[quotedPost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={profiles[quotedPost.authorUid]?.verificationType}/>}<span className="truncate text-[11px] font-normal text-[#536471]">@{profiles[quotedPost.authorUid]?.username || quotedPost.authorUid.slice(0,8)}</span></span><button type="button" onClick={() => setQuotedPost(null)} className="text-xs text-[#536471]">Remove</button></div><p className="community-quote-text mt-1 line-clamp-4 whitespace-pre-wrap text-[13px] leading-[18px] text-[#536471]">{quotedPost.text}</p></div>}
           </div>
         </div>
         <div style={{ marginBottom: keyboardInset ? `${keyboardInset}px` : undefined }} className="sticky bottom-0 flex shrink-0 items-center justify-between border-t border-[#eff3f4] bg-white px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
