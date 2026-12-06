@@ -28,6 +28,7 @@ export interface CommunityPost {
   editedAt?: unknown;
   status: 'published' | 'hidden';
   imageUrl?: string | null;
+  imageKey?: string | null;
   quotePost?: { id: string; text: string; authorUid: string; authorName: string; authorPhotoURL: string | null } | null;
 }
 
@@ -60,6 +61,7 @@ export async function publishCommunityPost(data: {
   authorName: string;
   authorPhotoURL: string | null;
   imageUrl?: string | null;
+  imageKey?: string | null;
   quotePost?: { id: string; text: string; authorUid: string; authorName: string; authorPhotoURL: string | null } | null;
 }) {
   const text = data.text.trim();
@@ -76,6 +78,7 @@ export async function publishCommunityPost(data: {
     status: 'published',
     createdAt: serverTimestamp(),
     ...(data.imageUrl ? { imageUrl: data.imageUrl } : {}),
+    ...(data.imageKey ? { imageKey: data.imageKey } : {}),
     ...(data.quotePost ? { quotePost: data.quotePost } : {}),
   });
 }
