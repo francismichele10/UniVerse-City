@@ -442,7 +442,7 @@ export function CommunityFeed() {
 
   return (
     <div className="min-h-screen bg-[#fbf6ec]">
-      <header className="fixed inset-x-0 top-0 z-[80] border-b border-[#e8dfd0] bg-[#fffdf9]/95 shadow-[0_1px_3px_rgba(60,42,20,0.05)] backdrop-blur">
+      {!activePost && <header className="sticky top-0 z-[80] border-b border-[#e8dfd0] bg-[#fffdf9]/95 shadow-[0_1px_3px_rgba(60,42,20,0.05)] backdrop-blur">
         <div className="mx-auto flex h-14 max-w-3xl items-center px-4 sm:px-6">
           
           <div className="min-w-0">
@@ -450,8 +450,8 @@ export function CommunityFeed() {
             <p className="text-[11px] leading-4 text-[#8a7965]">Campus conversations, ideas and voices</p>
           </div>
         </div>
-      </header>
-      <main className="mx-auto max-w-3xl px-4 pb-28 pt-28 sm:px-6 sm:pt-24">
+      </header>}
+      <main className="mx-auto max-w-3xl px-4 pb-28 pt-4 sm:px-6 sm:pt-4">
         {notice && <p role="status" className="mb-4 rounded-xl border border-[#d8c7aa] bg-[#f6efdf] px-4 py-3 text-sm text-[#65491f]">{notice}<button type="button" onClick={() => setNotice('')} className="ml-2 font-semibold underline">Dismiss</button></p>}
         {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
