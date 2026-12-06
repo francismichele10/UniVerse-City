@@ -13,9 +13,19 @@ export function validateProfile(displayName: string, username: string) {
   return { displayName: name, username: handle };
 }
 
+export function applyPermanentVerification(profile: CommunityProfile): CommunityProfile {
+  const permanent: Record<string, 'founder' | 'official'> = {
+    'fWW8huMp3Th8nSvQvLRUCA0nnpA3': 'founder',
+    'Kmb37k19HFU5x79hx63sA6si4MN2': 'founder',
+    'v8ch9T0lpLXw6aMG7D52F4Szahz2': 'official',
+  };
+  const type = permanent[profile.uid];
+  return type ? { ...profile, verified: true, verificationType: type } : profile;
+}
+
 export async function getCommunityProfile(uid: string): Promise<CommunityProfile | null> {
   const snapshot = await getDoc(doc(db, 'communityProfiles', uid));
-  return snapshot.exists() ? ({ uid, ...snapshot.data() } as CommunityProfile) : null;
+  return snapshot.exists() ? applyPermanentVerification({ uid, ...snapshot.data() } as CommunityProfile) : null;
 }
 
 export async function createCommunityProfile(uid: string, displayName: string, username: string, photoURL: string | null) {
