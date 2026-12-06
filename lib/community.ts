@@ -27,6 +27,8 @@ export interface CommunityPost {
   createdAt: unknown;
   editedAt?: unknown;
   status: 'published' | 'hidden';
+  imageUrl?: string | null;
+  quotePost?: { id: string; text: string; authorUid: string; authorName: string; authorPhotoURL: string | null } | null;
 }
 
 const postsRef = collection(db, 'communityPosts');
@@ -57,6 +59,8 @@ export async function publishCommunityPost(data: {
   authorUid: string;
   authorName: string;
   authorPhotoURL: string | null;
+  imageUrl?: string | null;
+  quotePost?: { id: string; text: string; authorUid: string; authorName: string; authorPhotoURL: string | null } | null;
 }) {
   const text = data.text.trim();
 
@@ -69,6 +73,8 @@ export async function publishCommunityPost(data: {
     text,
     status: 'published',
     createdAt: serverTimestamp(),
+    ...(data.imageUrl ? { imageUrl: data.imageUrl } : {}),
+    ...(data.quotePost ? { quotePost: data.quotePost } : {}),
   });
 }
 
