@@ -82,16 +82,23 @@ export function CommunityFeed() {
   const [ownProfile, setOwnProfile] = useState<CommunityProfile | null>(null);
   const [activePost, setActivePost] = useState<CommunityPost | null>(null);
   const [focusCommentInput, setFocusCommentInput] = useState(false);
-  const openComments = (post: CommunityPost, focusInput = false) => { setActivePost(post); setFocusCommentInput(focusInput); };
 
-  // Give the conversation its own browser-history entry so Android/iOS back
-  // closes the conversation first instead of leaving the Community page.
+  // Push the in-app conversation history entry synchronously with the tap.
+  // Doing this in an effect leaves a small race where the back button can run
+  // before the entry exists and send the visitor out of Community.
   const conversationHistoryRef = useRef(false);
+  const openComments = (post: CommunityPost, focusInput = false) => {
+    if (!conversationHistoryRef.current) {
+      window.history.pushState({ ...(window.history.state || {}), communityConversation: true }, '', '#conversation');
+      conversationHistoryRef.current = true;
+    }
+    setActivePost(post);
+    setFocusCommentInput(focusInput);
+  };
+
   useEffect(() => {
-    if (!activePost) return;
-    window.history.pushState({ ...(window.history.state || {}), communityConversation: true }, '', '#conversation');
-    conversationHistoryRef.current = true;
     const handlePopState = () => {
+      if (!conversationHistoryRef.current) return;
       conversationHistoryRef.current = false;
       setActivePost(null);
       setFocusCommentInput(false);
@@ -99,7 +106,7 @@ export function CommunityFeed() {
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [activePost?.id]);
+  }, []);
 
   const closeComments = () => {
     if (conversationHistoryRef.current && window.history.state?.communityConversation) {
