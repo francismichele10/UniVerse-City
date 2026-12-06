@@ -752,3 +752,126 @@ main {
 @media (prefers-reduced-motion: reduce) {
   .community-nav-link { transition:none; }
 }
+
+
+/* =========================================
+   COMPACT X-STYLE COMMUNITY FEED
+   ========================================= */
+.community-page .community-topbar,
+.community-page .community-topbar > div {
+  height: 48px !important;
+  min-height: 48px !important;
+}
+.community-page .community-topbar > div {
+  max-width: 100% !important;
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+}
+.community-page .community-topbar a[aria-label^="Open "] {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  padding: 0 !important;
+}
+.community-page .community-topbar a[aria-label^="Open "] img {
+  width: 28px !important;
+  height: 28px !important;
+}
+.community-page .community-topbar .community-brand-mark {
+  display: grid !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 9999px !important;
+  background: #172b3d !important;
+  color: #fff !important;
+  font-size: 18px !important;
+  line-height: 1 !important;
+  text-decoration: none !important;
+}
+.community-page .community-layout {
+  padding-top: 0 !important;
+}
+.community-page .community-timeline {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #fff !important;
+}
+.community-page .community-timeline main {
+  padding: 0 0 24px !important;
+}
+.community-page .community-timeline main > div.space-y-0 > article {
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 10px !important;
+  padding: 10px 14px !important;
+  border: 0 !important;
+  border-bottom: 1px solid #f3f4f6 !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+.community-page .community-timeline main > div.space-y-0 > article:hover {
+  background: #fff !important;
+}
+.community-page .community-timeline main > div.space-y-0 > article > img {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  object-fit: cover !important;
+}
+.community-page .community-timeline main > div.space-y-0 > article > div:last-child {
+  min-width: 0 !important;
+  flex: 1 1 0% !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+.community-page .community-timeline main > div.space-y-0 > article p {
+  margin-top: 2px !important;
+  color: #111827 !important;
+  font-size: 14px !important;
+  line-height: 19px !important;
+}
+.community-page .community-timeline main > div.space-y-0 > article > div:last-child > div.mt-2 {
+  margin-top: 8px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  color: #6b7280 !important;
+}
+.community-page .community-timeline main > div.space-y-0 > article > div:last-child > div.mt-2 button,
+.community-page .community-timeline main > div.space-y-0 > article > div:last-child > div.mt-2 span {
+  min-width: 0 !important;
+  padding: 0 !important;
+  color: #6b7280 !important;
+  font-size: 12px !important;
+}
+.community-page .community-timeline main > div.space-y-0 > article svg {
+  width: 16px !important;
+  height: 16px !important;
+  flex: none !important;
+}
+.community-page button[aria-label="Create a post"] {
+  right: 16px !important;
+  bottom: 20px !important;
+  width: 48px !important;
+  height: 48px !important;
+  min-width: 48px !important;
+  border: 0 !important;
+  border-radius: 9999px !important;
+  background: #1D9BF0 !important;
+  color: #fff !important;
+  box-shadow: 0 4px 12px rgba(29,155,240,.25) !important;
+}
+.community-page button[aria-label="Create a post"] svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+@media (max-width: 700px) {
+  .community-page .community-layout {
+    width: 100% !important;
+    padding: 0 0 64px !important;
+  }
+  .community-page .community-timeline main > div.space-y-0 > article {
+    padding: 10px 14px !important;
+  }
+}
