@@ -543,24 +543,31 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
 
   function renderComment(comment: CommunityComment, isReply = false) {
     const children = replies.filter(reply => reply.parentId === comment.id);
-    return <div key={comment.id} className={isReply ? 'ml-5 border-l border-[#e9e2d6] pl-2 sm:ml-7 sm:pl-3' : ''}>
-      <div className={isReply ? 'flex gap-2 py-1.5' : 'flex gap-2.5 py-2.5'}>
-        {commentProfiles[comment.authorUid]?.username ? <Link href={`/community/u/${commentProfiles[comment.authorUid].username}`} aria-label={`Open ${commentProfiles[comment.authorUid].displayName} profile`} className="shrink-0 rounded-full"><Avatar name={commentProfiles[comment.authorUid]?.displayName || comment.authorName} photoURL={commentProfiles[comment.authorUid]?.photoURL || comment.authorPhotoURL} size="small"/></Link> : <Avatar name={comment.authorName} photoURL={comment.authorPhotoURL} size="small"/>}
+    const profile = commentProfiles[comment.authorUid];
+    const liked = myLikes.includes(comment.id);
+    return <div key={comment.id} className={isReply ? "border-l border-[#cfd9de] pl-3 sm:pl-4" : "border-b border-[#eff3f4]"}>
+      <div className={isReply ? "flex gap-2.5 py-3" : "flex gap-3 px-4 py-4 sm:px-5"}>
+        <div className="shrink-0">
+          {profile?.username ? <Link href={`/community/u/${profile.username}`} className="block rounded-full"><Avatar name={profile.displayName || comment.authorName} photoURL={profile.photoURL || comment.authorPhotoURL} size="small"/></Link> : <Avatar name={comment.authorName} photoURL={comment.authorPhotoURL} size="small"/>}
+        </div>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="inline-flex flex-wrap items-center gap-1.5 break-words text-[13px] font-semibold text-ink">{commentProfiles[comment.authorUid]?.username ? <Link href={`/community/u/${commentProfiles[comment.authorUid].username}`} className="hover:underline">{commentProfiles[comment.authorUid]?.displayName || comment.authorName}</Link> : (commentProfiles[comment.authorUid]?.displayName || comment.authorName)}{commentProfiles[comment.authorUid]?.verified && <VerificationBadge className="inline-block h-3.5 w-3.5" type={commentProfiles[comment.authorUid]?.verificationType}/>}</span><span className="text-[10px] text-muted">{formatRelativeTime(comment.createdAt)}</span></div>
-          <p className="mt-1 whitespace-pre-wrap break-words text-[13px] leading-5 text-[#45443e]">{comment.text}</p>
-          <div className="mt-1.5 flex items-center gap-3 text-[11px] text-muted">
-            {!isReply && <button onClick={() => { setReplyTo(comment); setDraft(''); document.getElementById('community-comment-input')?.focus(); }} className="hover:text-[#8b6536]">Reply</button>}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px]">
+            <span className="max-w-[65%] truncate font-bold text-[#0f1419]">{profile?.displayName || comment.authorName}</span>
+            {profile?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={profile.verificationType}/>}
+            <span className="min-w-0 truncate text-[#536471]">@{profile?.username || comment.authorUid.slice(0,8)}</span>
+            <span className="text-[#536471]">·</span><span className="text-[#536471]">{formatRelativeTime(comment.createdAt)}</span>
+          </div>
+          <p className="mt-1 whitespace-pre-wrap break-words text-[14px] leading-[1.5] text-[#0f1419]">{comment.text}</p>
+          <div className="mt-2 flex items-center gap-7 text-[12px] text-[#536471]">
+            {!isReply && <button type="button" onClick={() => { setReplyTo(comment); setDraft(''); commentInputRef.current?.focus(); }} className="font-medium transition hover:text-[#1d9bf0]">Reply</button>}
+            <button type="button" onClick={() => void toggleCommentLike(comment)} aria-label={liked ? "Unlike reply" : "Like reply"} aria-pressed={liked} className={`inline-flex items-center gap-1.5 transition ${liked ? "text-[#f91880]" : "hover:text-[#f91880]"}`}>
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill={liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M20.8 8.8c0 5.1-8.8 11-8.8 11s-8.8-5.9-8.8-11A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.6Z"/></svg>
+              {commentLikes[comment.id] > 0 && <span>{commentLikes[comment.id]}</span>}
+            </button>
           </div>
         </div>
-        <div className="flex w-7 shrink-0 flex-col items-center pt-1">
-          <button type="button" onClick={() => void toggleCommentLike(comment)} aria-label={myLikes.includes(comment.id) ? 'Unlike comment' : 'Like comment'} aria-pressed={myLikes.includes(comment.id)} className={`rounded-full p-1 transition-colors ${myLikes.includes(comment.id) ? 'text-[#e25563]' : 'text-[#9b9a94] hover:text-[#e25563]'}`}>
-            <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill={myLikes.includes(comment.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20.8 8.8c0 5.1-8.8 11-8.8 11s-8.8-5.9-8.8-11A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.6Z"/></svg>
-          </button>
-          {commentLikes[comment.id] > 0 && <span className="text-[10px] leading-3 text-muted">{commentLikes[comment.id]}</span>}
-        </div>
       </div>
-      {children.map(reply => renderComment(reply, true))}
+      {children.length > 0 && <div className="ml-7 sm:ml-8">{children.map(reply => renderComment(reply, true))}</div>}
     </div>;
   }
 
