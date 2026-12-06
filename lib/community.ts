@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   limit,
   orderBy,
@@ -10,6 +11,7 @@ import {
   serverTimestamp,
   startAfter,
   where,
+  writeBatch,
   type DocumentData,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore/lite';
@@ -83,6 +85,38 @@ export async function publishCommunityPost(data: {
   });
 }
 
+/**
+ * Cascade-delete a Community post's dependent Firestore documents.
+ * Replies share the comments collection through parentId; comment likes are
+ * nested under comments. Independent quote posts are intentionally preserved.
+ */
 export async function removeCommunityPost(postId: string) {
-  return deleteDoc(doc(db, 'communityPosts', postId));
+  const postRef = doc(db, 'communityPosts', postId);
+  const postSnapshot = await getDoc(postRef);
+  if (!postSnapshot.exists()) return;
+
+  const [postLikes, comments, reports] = await Promise.all([
+    getDocs(collection(db, 'communityPosts', postId, 'likes')),
+    getDocs(collection(db, 'communityPosts', postId, 'comments')),
+    getDocs(collection(db, 'communityPosts', postId, 'reports')),
+  ]);
+  const commentLikes = await Promise.all(comments.docs.map(comment =>
+    getDocs(collection(db, 'communityPosts', postId, 'comments', comment.id, 'likes'))
+  ));
+  const dependentRefs = [
+    ...postLikes.docs.map(item => item.ref),
+    ...comments.docs.map(item => item.ref),
+    ...reports.docs.map(item => item.ref),
+    ...commentLikes.flatMap(snapshot => snapshot.docs.map(item => item.ref)),
+  ];
+
+  // Firestore permits at most 500 writes per batch; leave room below the limit.
+  for (let offset = 0; offset < dependentRefs.length; offset += 450) {
+    const batch = writeBatch(db);
+    dependentRefs.slice(offset, offset + 450).forEach(reference => batch.delete(reference));
+    await batch.commit();
+  }
+
+  // Parent is deleted last: a failed dependent cleanup won't masquerade as success.
+  await deleteDoc(postRef);
 }
