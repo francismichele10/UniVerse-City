@@ -25,7 +25,7 @@ type CommunityComment = {
 
 function formatXTime(value: unknown) {
   const raw = value as { toDate?: () => Date; seconds?: number } | Date | string | number | null;
-  const date = raw instanceof Date ? raw : raw && typeof raw === 'object' && 'toDate' in raw && typeof raw.toDate === 'function' ? raw.toDate() : raw && typeof raw === 'object' && 'seconds' in raw ? new Date(raw.seconds * 1000) : raw ? new Date(raw as string | number) : null;
+  const date = raw instanceof Date ? raw : raw && typeof raw === 'object' && 'toDate' in raw && typeof raw.toDate === 'function' ? raw.toDate() : raw && typeof raw === 'object' && 'seconds' in raw ? new Date(Number(raw.seconds || 0) * 1000) : raw ? new Date(raw as string | number) : null;
   if (!date || Number.isNaN(date.getTime())) return 'now';
   const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
   if (seconds < 60) return 'now';
@@ -372,7 +372,7 @@ export function CommunityFeed() {
                   </div>
                 </div>
 
-                {repostLabels[post.id] && <div className="mb-1 flex items-center gap-2 text-[12px] font-medium text-gray-500"><span className="text-[#00BA7C]">↻</span><span>{repostLabels[post.id] === 'You' ? 'You reposted' : `${repostLabels[post.id]} reposted`}</span></div>}
+                {repostLabels[post.id] && <div className="mb-1 flex items-center gap-2 text-[12px] font-medium text-gray-500"><span className="text-[#00BA7C]">🔁</span><span>{repostLabels[post.id] === 'You' ? 'You reposted' : `${repostLabels[post.id]} reposted`}</span></div>}
                 <p className="mt-0.5 whitespace-pre-wrap break-words text-[14px] leading-[19px] text-gray-900">{post.text}</p>
                 {post.imageUrl && <img src={post.imageUrl} alt="Post attachment" style={{ width: "100%", height: "auto", maxHeight: 420 }} className="mt-3 rounded-2xl border border-gray-100 object-cover" />}
                 {post.quotePost && <div className="mt-3 rounded-2xl border border-gray-200 p-3"><p className="text-xs font-semibold text-gray-700">{post.quotePost.authorName}</p><p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{post.quotePost.text}</p></div>}
