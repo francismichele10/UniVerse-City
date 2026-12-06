@@ -6,6 +6,7 @@ import type { User } from 'firebase/auth';
 import { watchReaderAuth } from '@/lib/readerAuth';
 import { db } from '@/lib/firebase';
 import { VerificationBadge } from '@/lib/VerificationBadge';
+import { applyPermanentVerification } from '@/lib/communityProfiles';
 
 type Profile = {
   uid: string;
@@ -32,7 +33,7 @@ async function removeR2Image(user: User, key: string) {
 }
 
 export function CommunityProfileView({ initialProfile }: { initialProfile: Profile }) {
-  const [profile, setProfile] = useState(initialProfile);
+  const [profile, setProfile] = useState(() => applyPermanentVerification(initialProfile));
   const [user, setUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [editing, setEditing] = useState(false);
