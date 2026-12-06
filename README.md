@@ -33,6 +33,8 @@ route verifies Firebase ID tokens and caps each file at 20 MB. Cover images are
 served only when the matching Firestore project is visible to the requester.
 Admin access is checked against the existing `admins/{email}` Firestore documents.
 
+Community post images and profile pictures also use the same private `universe-city` R2 bucket. They are stored under `community/{uid}/posts/` and `community/{uid}/profiles/`; the authenticated upload/delete API owns the objects, while the app serves public images through a read-only route. Replacing a profile picture updates the profile first and then deletes the previous R2 object.
+
 Before enabling submissions in Vercel:
 
 1. The private production R2 bucket is `universe-city`. In Vercel, add
