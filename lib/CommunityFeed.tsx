@@ -635,7 +635,7 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
         <button type="button" onClick={onClose} aria-label="Back to community" className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-[#0f1419] transition hover:bg-[#eff3f4]">
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         </button>
-        <div><h2 className="text-[17px] font-bold leading-5">Post</h2><p className="mt-0.5 text-[11px] text-[#536471]">{comments.length} {comments.length === 1 ? 'reply' : 'replies'}</p></div>
+
       </header>
 
       <div className="community-conversation-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain" style={{ WebkitOverflowScrolling: "touch" }}>
@@ -657,7 +657,7 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
         </article>
 
         <div className="border-b border-[#eff3f4] px-4 py-3 sm:px-5">
-          <h3 className="text-[15px] font-bold text-[#0f1419]">Replies</h3>
+          <h3 className="text-[15px] font-bold text-[#0f1419]">Replies{comments.length > 0 && <span className="ml-1.5 font-medium text-[#536471]">· {comments.length}</span>}</h3>
         </div>
         {loading ? <p className="px-5 py-12 text-center text-sm text-[#536471]">Loading replies…</p>
           : roots.length ? <div>{roots.map(comment => renderComment(comment))}</div>
