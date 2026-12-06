@@ -7,7 +7,7 @@ import { CommunityProfileView } from '@/lib/CommunityProfileView';
 export const dynamic = 'force-dynamic';
 
 type Props = { params: Promise<{ username: string }> };
-type StudentProfile = { uid: string; displayName: string; username: string; photoURL: string | null; photoKey?: string | null; verified: boolean };
+type StudentProfile = { uid: string; displayName: string; username: string; photoURL: string | null; photoKey?: string | null; verified: boolean; verificationType?: 'verified' | 'founder' | 'official' | null };
 
 async function findProfile(username: string): Promise<StudentProfile | null> {
   const key = username.toLowerCase();
