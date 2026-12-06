@@ -57,3 +57,28 @@ Before enabling submissions in Vercel:
 The UI includes clearly labeled sample cards until approved submissions exist.
 No sample project or student identity is written to Firebase. Endorsement,
 comment, and share controls follow the supplied card reference.
+
+## Community image cleanup (Cloudflare R2)
+
+The scheduled route `/api/cron/community-media-cleanup` runs daily at 03:17 UTC.
+It compares every Community post's `imageKey` and every Community profile's
+`photoKey` against objects in the private R2 bucket. Only unreferenced
+Community image objects older than 48 hours are eligible for deletion. The
+job reads all Firestore pages before it lists/deletes anything, and aborts
+without deleting if Firestore or R2 cannot be read. It removes at most 500
+objects per run so large backlogs are handled over multiple days.
+
+Configure these Vercel Production environment variables before enabling
+automatic deletion:
+
+- `CRON_SECRET`: a long, random secret used to authenticate the scheduled route.
+- `FIREBASE_SERVICE_ACCOUNT_JSON`: the complete JSON key for a Google Cloud
+  service account with the **Cloud Datastore Viewer** role on the Firebase
+  project. Keep this secret in Vercel only; never commit it.
+- Existing R2 variables: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
+  `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET_NAME`.
+- Existing `NEXT_PUBLIC_FIREBASE_PROJECT_ID`.
+
+The route supports an authenticated dry run by calling
+`/api/cron/community-media-cleanup?dryRun=1`; it reports eligible objects
+without deleting them. The scheduled invocation performs deletion.
