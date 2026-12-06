@@ -197,8 +197,7 @@ export function CommunityFeed() {
       userRef.current = currentUser;
       setUser(currentUser); setAuthChecked(true);
       if (currentUser) getCommunityProfile(currentUser.uid).then(setOwnProfile).catch(() => setOwnProfile(null));
-      else setOwnProfile(null);
-    });
+      else setOwnProfile(null);    });
     return () => unsubscribe();
   }, []);
 
@@ -398,15 +397,36 @@ export function CommunityFeed() {
     }
     finally { setPublishing(false); }
   }
-
   async function handleDelete(postId: string) {
     if (!confirm('Delete this post?')) return;
     setDeletingId(postId); setError('');
+    const deletedPost = posts.find(post => post.id === postId);
     try {
       await removeCommunityPost(postId);
       setPosts(current => current.filter(post => post.id !== postId));
       setLikeCounts(current => { const next = { ...current }; delete next[postId]; return next; });
       setCommentCounts(current => { const next = { ...current }; delete next[postId]; return next; });
+
+      // A quote is a published post in its own right. Once it is deleted,
+      // refresh the original post's count from Firestore so the number can
+      // never remain inflated or drift after repeated deletions.
+      const originalPostId = deletedPost?.quotePost?.id;
+      if (originalPostId) {
+        setQuoteCounts(current => ({
+          ...current,
+          [originalPostId]: Math.max(0, (current[originalPostId] || 0) - 1),
+        }));
+        try {
+          const remainingQuotes = await getDocs(query(
+            collection(db, 'communityPosts'),
+            where('status', '==', 'published'),
+            where('quotePost.id', '==', originalPostId),
+          ));
+          setQuoteCounts(current => ({ ...current, [originalPostId]: remainingQuotes.size }));
+        } catch (countError) {
+          console.error('Could not refresh quote count after deletion:', countError);
+        }
+      }
     } catch { setError('That post could not be deleted.'); }
     finally { setDeletingId(null); }
   }
@@ -418,11 +438,16 @@ export function CommunityFeed() {
       const result = await getCommunityPosts(cursor);
       setPosts(current => [...current, ...result.posts]); setCursor(result.cursor); setHasMore(result.hasMore);
       const counts = await Promise.all(result.posts.map(async post => {
-        const [likes, comments] = await Promise.all([getDocs(collection(db, 'communityPosts', post.id, 'likes')), getDocs(collection(db, 'communityPosts', post.id, 'comments'))]);
-        return [post.id, likes.size, comments.docs.filter(item => !item.data().parentId).length] as const;
+        const [likes, comments, quotes] = await Promise.all([
+          getDocs(collection(db, 'communityPosts', post.id, 'likes')),
+          getDocs(collection(db, 'communityPosts', post.id, 'comments')),
+          getDocs(query(collection(db, 'communityPosts'), where('status', '==', 'published'), where('quotePost.id', '==', post.id))),
+        ]);
+        return [post.id, likes.size, comments.docs.filter(item => !item.data().parentId).length, quotes.size] as const;
       }));
       setLikeCounts(current => ({ ...current, ...Object.fromEntries(counts.map(([id, likes]) => [id, likes])) }));
       setCommentCounts(current => ({ ...current, ...Object.fromEntries(counts.map(([id, , comments]) => [id, comments])) }));
+      setQuoteCounts(current => ({ ...current, ...Object.fromEntries(counts.map(([id, , , quotes]) => [id, quotes])) }));
     } catch { setError('Couldn’t load more posts. Please try again.'); }
     finally { setLoadingMore(false); }
   }
@@ -597,7 +622,6 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
       window.removeEventListener('resize', updateViewport);
     };
   }, []);
-
   useEffect(() => {
     if (!focusInput || !user) return;
     const timer = window.setTimeout(() => {
