@@ -149,7 +149,7 @@ export function CommunityFeed() {
 
       void Promise.allSettled([
         ...result.posts.map(async post => {
-          const [likes, comments] = await Promise.all([
+          const [likes, comments, quotes] = await Promise.all([
             getDocs(collection(db, 'communityPosts', post.id, 'likes')),
             getDocs(collection(db, 'communityPosts', post.id, 'comments')),
             getDocs(query(collection(db, 'communityPosts'), where('status', '==', 'published'), where('quotePost.id', '==', post.id))),
