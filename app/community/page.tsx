@@ -13,14 +13,12 @@ export const dynamic = 'force-dynamic';
 export default function CommunityPage() {
   return (
     <main className="community-page min-h-screen">
-      <header className="community-topbar sticky top-0 z-40 h-12">
-        <div className="relative mx-auto flex h-12 max-w-[1440px] items-center px-3">
-          <div className="absolute left-3 top-1/2 -translate-y-1/2">
+      <header className="community-topbar sticky top-0 z-40 h-16">
+        <div className="relative mx-auto flex h-16 max-w-[1440px] items-center px-3">
+          <div className="absolute left-3 top-[calc(50%+5px)] -translate-y-1/2">
             <SiteAccountButton />
           </div>
-          <Link href="/" aria-label="UniVerse-City home" className="community-brand-mark absolute left-1/2 top-1/2 grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#172b3d] text-white no-underline">
-            U
-          </Link>
+
         </div>
       </header>
 
