@@ -550,6 +550,7 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
   const [error, setError] = useState('');
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
   const [visualViewportBox, setVisualViewportBox] = useState({ height: 0, top: 0 });
+  const [quotedSourceUnavailable, setQuotedSourceUnavailable] = useState(false);
 
   // Mobile browsers resize the visual viewport when the keyboard opens.
   // Track it so the conversation and reply composer stay inside the visible area.
@@ -610,6 +611,21 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
   }, [post.id, user]);
 
   useEffect(() => { void loadComments(); }, [loadComments]);
+  useEffect(() => {
+    let active = true;
+    if (!post.quotePost?.id) {
+      setQuotedSourceUnavailable(false);
+      return () => { active = false; };
+    }
+    getDoc(doc(db, 'communityPosts', post.quotePost.id)).then(snapshot => {
+      if (active) setQuotedSourceUnavailable(!snapshot.exists());
+    }).catch(() => {
+      // A deleted or no-longer-readable source must not expose stale cached text.
+      if (active) setQuotedSourceUnavailable(true);
+    });
+    return () => { active = false; };
+  }, [post.quotePost?.id]);
+
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -699,7 +715,7 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
                 <span className="truncate text-[13px] text-[#536471]">@{commentProfiles[post.authorUid]?.username || post.authorUid.slice(0,8)} · {formatXTime(post.createdAt)}</span>
               </div>
               <p className="mt-3 whitespace-pre-wrap break-words text-[16px] leading-[1.55] text-[#0f1419]">{post.text}</p>
-              {post.quotePost && <div className="mt-3 rounded-2xl border border-[#cfd9de] p-3"><div className="flex flex-wrap items-center gap-1 text-sm font-semibold text-[#0f1419]">{commentProfiles[post.quotePost.authorUid]?.displayName || post.quotePost.authorName}{commentProfiles[post.quotePost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={commentProfiles[post.quotePost.authorUid]?.verificationType}/>}<span className="text-xs font-normal text-[#536471]">@{commentProfiles[post.quotePost.authorUid]?.username || post.quotePost.authorUid.slice(0,8)}</span></div><p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-[#536471]">{post.quotePost.text}</p></div>}
+              {post.quotePost && <div className="mt-3 rounded-2xl border border-[#cfd9de] p-3">{quotedSourceUnavailable ? <p className="text-sm text-[#536471]">This Post is Unavailable</p> : <><div className="flex flex-wrap items-center gap-1 text-sm font-semibold text-[#0f1419]">{commentProfiles[post.quotePost.authorUid]?.displayName || post.quotePost.authorName}{commentProfiles[post.quotePost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={commentProfiles[post.quotePost.authorUid]?.verificationType}/>}<span className="text-xs font-normal text-[#536471]">@{commentProfiles[post.quotePost.authorUid]?.username || post.quotePost.authorUid.slice(0,8)}</span></div><p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-[#536471]">{post.quotePost.text}</p></>}</div>}
               {post.imageUrl && <img src={post.imageUrl} alt="Post attachment" style={{ width: "100%", height: "auto", maxHeight: "70vh", objectFit: "contain" }} className="mt-4 block rounded-2xl border border-[#eff3f4]"/>}
             </div>
           </div>
