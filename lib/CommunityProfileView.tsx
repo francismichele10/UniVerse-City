@@ -166,7 +166,7 @@ export function CommunityProfileView({ initialProfile }: { initialProfile: Profi
           <div className="mt-4">
             <h1 className="flex flex-wrap items-center gap-2 text-[25px] font-extrabold tracking-[-.04em] text-[#17212b] sm:text-[30px]">
               {profile.displayName}
-              {profile.verified && <VerificationBadge className="h-5 w-5" type={profile.verificationType} />}
+              {profile.verified && <VerificationBadge className="h-5 w-5" type={profile.verificationType} interactive />}
             </h1>
             <p className="mt-1 text-sm text-[#687684]">@{profile.username}</p>
             {profile.bio ? <p className="mt-4 max-w-xl whitespace-pre-wrap break-words text-sm leading-6 text-[#526170]">{profile.bio}</p> : <p className="mt-4 text-sm italic text-[#a0aab3]">Nothing to show here yet.</p>}
