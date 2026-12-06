@@ -503,9 +503,14 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
 
   useEffect(() => { void loadComments(); }, [loadComments]);
   useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [onClose]);
 
   const roots = useMemo(() => comments.filter(comment => !comment.parentId), [comments]);
@@ -559,13 +564,15 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
     </div>;
   }
 
-  return <section aria-label="Comments" className="mt-3 overflow-hidden border-t border-[#e7ebef] bg-white">
-      <div className="flex items-center justify-between border-b border-[#edf0f2] py-3">
-        <div><h3 className="text-[14px] font-bold text-[#17212b]">Comments</h3><p className="text-[11px] text-[#82909c]">{comments.length} {comments.length === 1 ? 'reply' : 'replies'}</p></div>
-        <button onClick={onClose} aria-label="Close comments" className="rounded-full px-3 py-1.5 text-xs font-semibold text-[#536471] hover:bg-[#f3f4f5]">Hide</button>
+  return <section role="dialog" aria-modal="true" aria-label="Post conversation" className="fixed inset-0 z-[70] flex flex-col overflow-hidden bg-white text-[#17212b]">
+      <div className="flex shrink-0 items-center gap-5 border-b border-[#eff3f4] bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
+        <button type="button" onClick={onClose} aria-label="Back to community feed" className="flex h-9 w-9 items-center justify-center rounded-full text-[#17212b] hover:bg-[#eff3f4]">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <div><h3 className="text-[17px] font-bold">Post</h3><p className="text-[11px] text-[#82909c]">{comments.length} {comments.length === 1 ? 'reply' : 'replies'}</p></div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5">
-        <div className="flex gap-3 border-b border-[#edf0f2] py-4">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6">
+        <div className="flex gap-3 border-b border-[#eff3f4] py-5">
           <Avatar name={post.authorName} photoURL={post.authorPhotoURL}/>
           <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-2"><span className="text-sm font-bold text-[#17212b]">{commentProfiles[post.authorUid]?.displayName || post.authorName}</span>{commentProfiles[post.authorUid]?.verified && <VerificationBadge className="inline-block h-4 w-4" type={commentProfiles[post.authorUid]?.verificationType}/>}<span className="text-[11px] text-[#82909c]">@{commentProfiles[post.authorUid]?.username || post.authorUid.slice(0,8)} · {formatRelativeTime(post.createdAt)}</span></div><p className="mt-1 whitespace-pre-wrap break-words text-[14px] leading-[1.55] text-[#344250]">{post.text}</p>{post.imageUrl && <img src={post.imageUrl} alt="Post attachment" className="mt-3 max-h-64 w-full rounded-xl border border-[#edf0f2] object-cover"/>}</div>
         </div>
@@ -574,11 +581,11 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
           : <div className="py-10 text-center"><p className="font-serif text-xl text-ink">Start the conversation</p><p className="mt-1 text-sm text-muted">Be the first to comment on this post.</p></div>}
         {error && <p role="alert" className="py-2 text-xs text-red-700">{error}</p>}
       </div>
-      <div className="shrink-0 border-t border-[#e9edf0] bg-white px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 sm:px-5">
+      <div className="shrink-0 border-t border-[#eff3f4] bg-white px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 sm:px-6">
         {replyTo && <div className="mb-2 flex items-center justify-between text-xs text-muted"><span>Replying to <strong className="text-ink">{replyTo.authorName}</strong></span><button onClick={() => setReplyTo(null)} className="underline underline-offset-2">Cancel</button></div>}
         <div className="flex items-end gap-2">
           <Avatar name={ownProfile?.displayName || user?.displayName || 'You'} photoURL={ownProfile?.photoURL || user?.photoURL} size="small"/>
-          <textarea ref={commentInputRef} id="community-comment-input" value={draft} onChange={event => setDraft(event.target.value.slice(0, 1000))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void submitComment(); } }} rows={1} placeholder={replyTo ? 'Write a reply…' : 'Add a comment…'} className="max-h-28 min-h-10 min-w-0 flex-1 resize-y rounded-[18px] border border-[#e1e7eb] bg-[#f6f8f9] px-4 py-2.5 text-[13px] leading-5 text-[#17212b] outline-none transition focus:border-[#9a6a36] focus:bg-white"/>
+          <textarea ref={commentInputRef} id="community-comment-input" value={draft} onChange={event => setDraft(event.target.value.slice(0, 1000))} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void submitComment(); } }} rows={1} placeholder={replyTo ? 'Write a reply…' : 'Post your reply'} className="max-h-28 min-h-10 min-w-0 flex-1 resize-none rounded-full border border-[#e1e7eb] bg-[#f6f8f9] px-4 py-2.5 text-[13px] leading-5 text-[#17212b] outline-none transition focus:border-[#9a6a36] focus:bg-white"/>
           <button onClick={() => void submitComment()} disabled={!draft.trim() || sending} className="shrink-0 rounded-full bg-[#172b3d] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#29445b] disabled:opacity-40">{sending ? '…' : 'Post'}</button>
         </div>
       </div>
