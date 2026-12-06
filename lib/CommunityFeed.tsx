@@ -49,6 +49,7 @@ function Avatar({ name, photoURL, size = 'normal' }: { name: string; photoURL?: 
 
 export function CommunityFeed() {
   const [user, setUser] = useState<User | null>(null);
+  const userRef = useRef<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [cursor, setCursor] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
@@ -145,9 +146,10 @@ export function CommunityFeed() {
         setCommentCounts(current => ({ ...current, ...nextComments }));
       });
 
-      if (user) {
+      const currentUser = userRef.current;
+      if (currentUser) {
         void Promise.allSettled(result.posts.map(async post =>
-          (await getDoc(doc(db, 'communityPosts', post.id, 'likes', user.uid))).exists() ? post.id : null
+          (await getDoc(doc(db, 'communityPosts', post.id, 'likes', currentUser.uid))).exists() ? post.id : null
         )).then(rows => {
           setLikedIds(rows.flatMap(row => row.status === 'fulfilled' && row.value ? [row.value] : []));
         });
@@ -162,10 +164,11 @@ export function CommunityFeed() {
           : 'We couldn’t load the community posts. Please refresh and try again.');
       setLoading(false);
     }
-  }, [user]);
+  }, []);
 
   useEffect(() => {
     const unsubscribe = watchReaderAuth(currentUser => {
+      userRef.current = currentUser;
       setUser(currentUser); setAuthChecked(true);
       if (currentUser) getCommunityProfile(currentUser.uid).then(setOwnProfile).catch(() => setOwnProfile(null));
       else setOwnProfile(null);
