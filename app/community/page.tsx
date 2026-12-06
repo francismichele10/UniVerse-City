@@ -15,7 +15,7 @@ export default function CommunityPage() {
     <main className="community-page min-h-screen">
       <header className="community-topbar sticky top-0 z-40 h-16">
         <div className="relative mx-auto flex h-16 max-w-[1440px] items-center px-3">
-          <div className="absolute left-3 top-[calc(50%+5px)] -translate-y-1/2">
+          <div className="absolute left-5 top-[calc(50%+12px)] -translate-y-1/2">
             <SiteAccountButton />
           </div>
 
