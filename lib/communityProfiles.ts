@@ -1,7 +1,7 @@
 import { doc, getDoc, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore/lite';
 import { db } from '@/lib/firebase';
 
-export type CommunityProfile = { uid: string; displayName: string; username: string; photoURL: string | null; photoKey?: string | null; verified: boolean; bio?: string; createdAt?: unknown; updatedAt?: unknown };
+export type CommunityProfile = { uid: string; displayName: string; username: string; photoURL: string | null; photoKey?: string | null; verified: boolean; verificationType?: 'verified' | 'founder' | 'official' | null; bio?: string; createdAt?: unknown; updatedAt?: unknown };
 
 export function normalizeUsername(value: string) { return value.trim().replace(/^@/, '').toLowerCase(); }
 
