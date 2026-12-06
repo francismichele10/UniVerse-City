@@ -69,8 +69,10 @@ export async function publishCommunityPost(data: {
   }
 
   return addDoc(postsRef, {
-    ...data,
     text,
+    authorUid: data.authorUid,
+    authorName: data.authorName,
+    authorPhotoURL: data.authorPhotoURL,
     status: 'published',
     createdAt: serverTimestamp(),
     ...(data.imageUrl ? { imageUrl: data.imageUrl } : {}),
