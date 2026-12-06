@@ -444,9 +444,7 @@ export function CommunityFeed() {
     <div className="min-h-screen bg-[#fbf6ec]">
       <header className="fixed inset-x-0 top-0 z-[80] border-b border-[#e8dfd0] bg-[#fffdf9]/95 shadow-[0_1px_3px_rgba(60,42,20,0.05)] backdrop-blur">
         <div className="mx-auto flex h-14 max-w-3xl items-center px-4 sm:px-6">
-          <Link href="/" aria-label="UniVerse-City homepage" className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#76501f] transition hover:bg-[#f3eadb]">
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-          </Link>
+          
           <div className="min-w-0">
             <h1 className="truncate text-[16px] font-bold tracking-tight text-[#3e2b19]">UniVerse-City Community</h1>
             <p className="text-[11px] leading-4 text-[#8a7965]">Campus conversations, ideas and voices</p>
