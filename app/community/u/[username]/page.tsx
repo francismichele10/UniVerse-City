@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { cache } from 'react';
 import { doc, getDoc } from 'firebase/firestore/lite';
 import { db } from '@/lib/firebase';
 import { CommunityProfileView } from '@/lib/CommunityProfileView';
@@ -9,7 +10,7 @@ export const dynamic = 'force-dynamic';
 type Props = { params: Promise<{ username: string }> };
 type StudentProfile = { uid: string; displayName: string; username: string; photoURL: string | null; photoKey?: string | null; verified: boolean; verificationType?: 'verified' | 'founder' | 'official' | null };
 
-async function findProfile(username: string): Promise<StudentProfile | null> {
+const findProfile = cache(async (username: string): Promise<StudentProfile | null> => {
   const key = username.toLowerCase();
   const reservation = await getDoc(doc(db, 'communityUsernames', key));
   if (!reservation.exists()) return null;
@@ -17,7 +18,7 @@ async function findProfile(username: string): Promise<StudentProfile | null> {
   if (!uid) return null;
   const profile = await getDoc(doc(db, 'communityProfiles', uid));
   return profile.exists() ? ({ uid, ...profile.data() } as StudentProfile) : null;
-}
+});
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { username } = await params;
   const profile = await findProfile(username);
