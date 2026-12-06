@@ -109,7 +109,7 @@ async function readReferencedImageKeys(accessToken: string) {
       const url = new URL(
         `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${collection}`,
       );
-      url.searchParams.set('pageSize', '1000');
+      url.searchParams.set('pageSize', '300');
       if (pageToken) url.searchParams.set('pageToken', pageToken);
       const response = await fetch(url, {
         headers: { Authorization: `Bearer ${accessToken}` },
@@ -133,11 +133,16 @@ async function readReferencedImageKeys(accessToken: string) {
 }
 
 export async function GET(request: Request) {
+  if (process.env.COMMUNITY_R2_CLEANUP_ENABLED !== 'true') {
+    return json({ mode: 'disabled', message: 'Community R2 cleanup is waiting for its Firebase read-only service account configuration.' });
+  }
   const secret = process.env.CRON_SECRET;
   const authorization = request.headers.get('authorization') || '';
   const supplied = authorization.replace(/^Bearer\s+/i, '');
-  if (!secret || supplied.length !== secret.length
-    || !timingSafeEqual(Buffer.from(supplied), Buffer.from(secret))) {
+  const suppliedBytes = Buffer.from(supplied);
+  const secretBytes = Buffer.from(secret || '');
+  if (!secret || suppliedBytes.length !== secretBytes.length
+    || !timingSafeEqual(suppliedBytes, secretBytes)) {
     return json({ error: 'Unauthorized.' }, 401);
   }
 
