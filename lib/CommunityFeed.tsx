@@ -27,8 +27,8 @@ function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase() || 'U';
 }
 
-function Avatar({ name, photoURL, size = 'normal' }: { name: string; photoURL?: string | null; size?: 'normal' | 'small' }) {
-  const sizeClass = size === 'small' ? 'h-8 w-8' : 'h-11 w-11';
+function Avatar({ name, photoURL, size = 'normal' }: { name: string; photoURL?: string | null; size?: 'normal' | 'small' | 'post' }) {
+  const sizeClass = size === 'post' ? 'h-9 w-9' : size === 'small' ? 'h-8 w-8' : 'h-11 w-11';
   return photoURL
     ? <img src={photoURL} alt="" className={`${sizeClass} shrink-0 rounded-full object-cover`} />
     : <div className={`${sizeClass} flex shrink-0 items-center justify-center rounded-full bg-[#eee8dc] text-xs font-semibold text-[#76562f]`}>{initials(name)}</div>;
@@ -281,52 +281,57 @@ export function CommunityFeed() {
 
         {loading ? <div className="rounded-[24px] border border-[#eadfce] bg-[#fffaf2] py-14 text-center text-sm text-[#81786c]">Loading conversations…</div>
           : posts.length === 0 ? <div className="rounded-[24px] border border-dashed border-[#d8c7aa] bg-[#fffaf2] px-5 py-14 text-center"><p className="font-serif text-2xl text-[#3e2b19]">It’s quiet in here. For now.</p><p className="mt-2 text-sm leading-6 text-[#81786c]">Be the first to start a conversation with other students.</p></div>
-          : <div className="space-y-5">
-            {posts.map(post => <article id={`post-${post.id}`} key={post.id} className="overflow-hidden rounded-[24px] border border-[#eadfce] bg-[#fffdf9] px-4 py-4 shadow-[0_4px_16px_rgba(76,53,25,.07)] sm:px-6 sm:py-5">
-              <div className="flex items-start gap-3">
-                <Avatar name={post.authorName} photoURL={post.authorPhotoURL}/>
-                <div className="min-w-0 flex-1 pt-0.5">
-                  <div className="flex min-w-0 flex-col items-start gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1">
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span className="break-words text-[15px] font-semibold text-[#302113]">{profiles[post.authorUid]?.displayName || post.authorName}</span>
-                      {profiles[post.authorUid]?.verified && <VerificationBadge className="inline-block h-4 w-4"/>}
-                    </div>
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-                      {profiles[post.authorUid]?.username && <Link href={'/community/u/'+profiles[post.authorUid].username} className="max-w-full break-all text-[13px] text-[#857969] hover:underline">@{profiles[post.authorUid].username}</Link>}
-                      <span className="text-[13px] text-[#978b7a] sm:before:content-['·'] sm:before:mr-2">{formatRelativeTime(post.createdAt)}</span>
-                    </div>
+          : <div className="space-y-0">
+            {posts.map(post => <article id={`post-${post.id}`} key={post.id} className="flex items-start gap-2.5 border-b border-gray-100 bg-white px-3.5 py-2.5">
+              <Avatar name={post.authorName} photoURL={post.authorPhotoURL} size="post"/>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1">
+                  <div className="flex min-w-0 items-center gap-1">
+                    <span className="max-w-[44%] shrink-0 truncate text-[14px] font-bold text-gray-900">{profiles[post.authorUid]?.displayName || post.authorName}</span>
+                    {profiles[post.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0"/>}
+                    <span className="min-w-0 truncate text-[13px] text-gray-500">
+                      @{profiles[post.authorUid]?.username || post.authorUid.slice(0, 8)} · {formatRelativeTime(post.createdAt)}
+                    </span>
+                  </div>
+                  <div className="relative shrink-0">
+                    <button type="button" onClick={() => setOpenPostMenu(current => current === post.id ? null : post.id)} aria-label="Post options" aria-expanded={openPostMenu === post.id} className="flex h-6 w-6 items-center justify-center rounded-full text-[14px] leading-none text-gray-500 hover:bg-gray-50">•••</button>
+                    {openPostMenu === post.id && <div className="absolute right-0 top-7 z-20 min-w-36 overflow-hidden rounded-xl border border-gray-100 bg-white py-1 shadow-xl">
+                      {user?.uid === post.authorUid ? <>
+                        <button type="button" onClick={() => { setEditingPost(post); setText(post.text); setComposerOpen(true); setOpenPostMenu(null); }} className="block w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50">Edit post</button>
+                        <button type="button" onClick={() => { setOpenPostMenu(null); void handleDelete(post.id); }} className="block w-full px-4 py-2.5 text-left text-sm text-red-600 hover:bg-red-50">Delete post</button>
+                      </> : <button type="button" onClick={() => { if (!user) { setOpenPostMenu(null); void handleSignIn(); return; } setReportingPost(post); setReportReason(''); setOpenPostMenu(null); }} className="block w-full px-4 py-2.5 text-left text-sm text-red-600 hover:bg-red-50">Report</button>}
+                    </div>}
                   </div>
                 </div>
-                <div className="relative">
-                  <button type="button" onClick={() => setOpenPostMenu(current => current === post.id ? null : post.id)} aria-label="Post options" aria-expanded={openPostMenu === post.id} className="rounded-full px-2 py-1 text-xl leading-none text-[#70502c] transition hover:bg-[#f3eadb]">···</button>
-                  {openPostMenu === post.id && <div className="absolute right-0 top-9 z-20 min-w-36 overflow-hidden rounded-xl border border-[#eadfce] bg-[#fffdf9] py-1 shadow-xl">
-                    {user?.uid === post.authorUid ? <>
-                      <button type="button" onClick={() => { setEditingPost(post); setText(post.text); setComposerOpen(true); setOpenPostMenu(null); }} className="block w-full px-4 py-2.5 text-left text-sm text-[#49351f] hover:bg-[#f7efe3]">Edit post</button>
-                      <button type="button" onClick={() => { setOpenPostMenu(null); void handleDelete(post.id); }} className="block w-full px-4 py-2.5 text-left text-sm text-[#9b4b42] hover:bg-[#fbefec]">Delete post</button>
-                    </> : <button type="button" onClick={() => { if (!user) { setOpenPostMenu(null); void handleSignIn(); return; } setReportingPost(post); setReportReason(''); setOpenPostMenu(null); }} className="block w-full px-4 py-2.5 text-left text-sm text-[#9b4b42] hover:bg-[#fbefec]">Report</button>}
-                  </div>}
+
+                <p className="mt-0.5 whitespace-pre-wrap break-words text-[14px] leading-[19px] text-gray-900">{post.text}</p>
+                {Boolean(post.editedAt) && <span className="mt-0.5 inline-block text-[11px] text-gray-500">Edited</span>}
+
+                <div className="mt-2 flex items-center justify-between pr-4 text-gray-500">
+                  <button type="button" onClick={event => { setActivePost(post); event.currentTarget.blur(); }} aria-label="Reply" className="inline-flex items-center gap-1.5 rounded-full text-gray-500 hover:text-sky-500">
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.7-3.1A8 8 0 1 1 20 11.5Z" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                    <span className="text-[12px]">{commentCounts[post.id] || 0}</span>
+                  </button>
+                  <span aria-label="Reposts" className="inline-flex items-center gap-1.5">
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/></svg>
+                    <span className="text-[12px]">0</span>
+                  </span>
+                  <button type="button" onClick={() => void handleLike(post.id)} aria-pressed={likedIds.includes(post.id)} disabled={pendingLikeIds.includes(post.id)}
+                    aria-label={pendingLikeIds.includes(post.id) ? 'Saving like' : likedIds.includes(post.id) ? 'Unlike post' : 'Like post'}
+                    style={{ WebkitTapHighlightColor: 'transparent' }} className={`inline-flex items-center gap-1.5 rounded-full text-gray-500 transition-colors disabled:cursor-wait disabled:opacity-60 ${likedIds.includes(post.id) ? 'text-pink-600' : 'hover:text-pink-500'}`}>
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill={likedIds.includes(post.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7"><path d="M20.8 8.8c0 5.1-8.8 11-8.8 11s-8.8-5.9-8.8-11A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.6Z" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                    <span className="text-[12px]">{likeCounts[post.id] || 0}</span>
+                  </button>
+                  <span aria-label="Views" className="inline-flex items-center gap-1.5">
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                    <span className="text-[12px]">0</span>
+                  </span>
+                  <button type="button" onClick={() => void handleShare(post)} aria-label="Share post" className="inline-flex items-center rounded-full text-gray-500 hover:text-sky-500">
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6"/></svg>
+                  </button>
                 </div>
+                {user?.uid === post.authorUid && deletingId === post.id && <p className="mt-1 text-[11px] text-gray-500">Deleting post…</p>}
               </div>
-
-              <p className="mt-4 whitespace-pre-wrap break-words text-[16px] leading-[1.65] text-[#30251b] sm:text-[17px]">{post.text}</p>
-              {Boolean(post.editedAt) && <span className="mt-2 inline-block text-[11px] italic text-[#978b7a]">Edited</span>}
-
-              <div className="mt-5 flex items-center justify-between border-t border-[#eee3d3] pt-3">
-                <button type="button" onClick={() => void handleLike(post.id)} aria-pressed={likedIds.includes(post.id)} disabled={pendingLikeIds.includes(post.id)}
-                  aria-label={pendingLikeIds.includes(post.id) ? 'Saving like' : likedIds.includes(post.id) ? 'Unlike post' : 'Like post'}
-                  style={{ WebkitTapHighlightColor: 'transparent' }} className={`inline-flex min-w-[76px] items-center gap-2 rounded-full px-2 py-1.5 text-sm transition-colors disabled:cursor-wait disabled:opacity-60 active:bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${likedIds.includes(post.id) ? 'font-semibold text-[#8b4a37]' : 'text-[#76501f]'}`}>
-                  <svg viewBox="0 0 24 24" className="h-6 w-6" fill={likedIds.includes(post.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7"><path d="M20.8 8.8c0 5.1-8.8 11-8.8 11s-8.8-5.9-8.8-11A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.6Z" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                  <span>{likeCounts[post.id] || 0}</span>
-                </button>
-                <button type="button" onClick={event => { setActivePost(post); event.currentTarget.blur(); }} style={{ WebkitTapHighlightColor: 'transparent' }} className="inline-flex min-w-[76px] items-center gap-2 rounded-full px-2 py-1.5 text-sm text-[#76501f] transition-colors active:bg-transparent hover:bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400">
-                  <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.7-3.1A8 8 0 1 1 20 11.5Z" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                  <span>{commentCounts[post.id] || 0}</span>
-                </button>
-                <button type="button" onClick={() => void handleShare(post)} aria-label="Share post" className="rounded-full p-2 text-[#76501f] transition hover:bg-[#f7efe3]">
-                  <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6"/></svg>
-                </button>
-              </div>
-              {user?.uid === post.authorUid && deletingId === post.id && <p className="mt-2 text-xs text-[#8a7d6b]">Deleting post…</p>}
             </article>)}
           </div>}
 
