@@ -75,6 +75,7 @@ function validCommunityImageKey(key: string) {
 export async function POST(request: Request) {
   try {
     const claims = await verifyToken(request);
+    if (!claims.sub) return json('Invalid sign-in token.', 401);
     const kind = new URL(request.url).searchParams.get('kind');
     if (kind !== 'post' && kind !== 'profile') return json('Invalid image destination.', 400);
     const contentType = request.headers.get('Content-Type') || '';
