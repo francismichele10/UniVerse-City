@@ -3,5 +3,11 @@
     "app/api/projects/upload/route.ts": {
       "memory": 2048
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/community-media-cleanup",
+      "schedule": "17 3 * * *"
+    }
+  ]
 }
