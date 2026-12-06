@@ -82,4 +82,6 @@ automatic deletion:
 
 The route supports an authenticated dry run by calling
 `/api/cron/community-media-cleanup?dryRun=1`; it reports eligible objects
-without deleting them. The scheduled invocation performs deletion.
+without deleting them, even while automatic deletion is disabled. Review the
+result first, then set `COMMUNITY_R2_CLEANUP_ENABLED=true` to allow the scheduled
+invocation to delete eligible objects.
