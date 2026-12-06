@@ -398,6 +398,11 @@ service cloud.firestore {
     }
 
     match /communityPosts/{postId}/likes/{uid} {
+      function canManageParentPost() {
+        return request.auth != null
+          && (get(/databases/$(database)/documents/communityPosts/$(postId)).data.authorUid == request.auth.uid || isAdmin());
+      }
+
       allow read: if true;
 
       allow create: if request.auth != null && request.auth.uid == uid
@@ -406,12 +411,13 @@ service cloud.firestore {
         && request.resource.data.uid == uid
         && request.resource.data.createdAt is timestamp;
 
-      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow delete: if (request.auth != null && request.auth.uid == uid) || canManageParentPost();
       allow update: if false;
     }
 
     match /communityPosts/{postId}/reports/{reportId} {
-      allow read: if isAdmin();
+      allow read: if isAdmin() || (request.auth != null
+        && get(/databases/$(database)/documents/communityPosts/$(postId)).data.authorUid == request.auth.uid);
 
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(['reporterUid', 'reason', 'status', 'createdAt'])
@@ -428,7 +434,8 @@ service cloud.firestore {
         && resource.data.status == 'open'
         && request.resource.data.status == 'reviewed';
 
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() || (request.auth != null
+        && get(/databases/$(database)/documents/communityPosts/$(postId)).data.authorUid == request.auth.uid);
     }
 
     match /communityPosts/{postId} {
@@ -508,7 +515,9 @@ service cloud.firestore {
       }
 
       match /comments/{commentId} {
-        allow read: if get(/databases/$(database)/documents/communityPosts/$(postId)).data.status == 'published' || isAdmin();
+        allow read: if get(/databases/$(database)/documents/communityPosts/$(postId)).data.status == 'published'
+          || isAdmin()
+          || (request.auth != null && get(/databases/$(database)/documents/communityPosts/$(postId)).data.authorUid == request.auth.uid);
 
         allow create: if request.auth != null && canCreateComment()
           && exists(/databases/$(database)/documents/communityProfiles/$(request.auth.uid))
@@ -535,9 +544,16 @@ service cloud.firestore {
           && request.resource.data.text.size() <= 1000;
 
         allow delete: if request.auth != null
-          && (resource.data.authorUid == request.auth.uid || isAdmin());
+          && (resource.data.authorUid == request.auth.uid
+            || get(/databases/$(database)/documents/communityPosts/$(postId)).data.authorUid == request.auth.uid
+            || isAdmin());
 
         match /likes/{uid} {
+          function canManageParentPost() {
+            return request.auth != null
+              && (get(/databases/$(database)/documents/communityPosts/$(postId)).data.authorUid == request.auth.uid || isAdmin());
+          }
+
           allow read: if true;
 
           allow create: if request.auth != null && request.auth.uid == uid
@@ -545,7 +561,7 @@ service cloud.firestore {
             && request.resource.data.uid == uid
             && request.resource.data.createdAt is timestamp;
 
-          allow delete: if request.auth != null && request.auth.uid == uid;
+          allow delete: if (request.auth != null && request.auth.uid == uid) || canManageParentPost();
           allow update: if false;
         }
       }
