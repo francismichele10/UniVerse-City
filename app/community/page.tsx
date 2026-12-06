@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { CommunityBackButton } from '@/lib/CommunityBackButton';
 import type { Metadata } from 'next';
 import { CommunityGate } from '@/lib/CommunityGate';
 import { SiteAccountButton } from '@/lib/SiteAccountButton';
@@ -20,23 +19,14 @@ const primaryLinks = [
 export default function CommunityPage() {
   return (
     <main className="community-page min-h-screen">
-      <header className="community-topbar sticky top-0 z-40">
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-4 px-4 sm:px-8">
-          <CommunityBackButton />
-          <Link href="/" className="community-brand min-w-0" aria-label="UniVerse-City home">
-            <span className="community-brand-mark">U</span>
-            <span>
-              <span className="block">UniVerse-City</span>
-              <span className="community-brand-subtitle">STUDENT COMMUNITY</span>
-            </span>
-          </Link>
-          <div className="ml-auto flex items-center gap-3">
-            <div className="hidden items-center gap-2 text-xs font-medium text-slate-500 sm:flex">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              A place to build ideas together
-            </div>
+      <header className="community-topbar sticky top-0 z-40 h-12">
+        <div className="relative mx-auto flex h-12 max-w-[1440px] items-center px-3">
+          <div className="absolute left-3 top-1/2 -translate-y-1/2">
             <SiteAccountButton />
           </div>
+          <Link href="/" aria-label="UniVerse-City home" className="community-brand-mark absolute left-1/2 top-1/2 grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#172b3d] text-white no-underline">
+            U
+          </Link>
         </div>
       </header>
 
@@ -65,13 +55,6 @@ export default function CommunityPage() {
         </aside>
 
         <section className="community-timeline" aria-label="Community timeline">
-          <div className="community-column-heading">
-            <div>
-              <p className="community-eyebrow">THE STUDENT NETWORK</p>
-              <h1>Community</h1>
-            </div>
-            <span className="community-live-pill"><span /> LIVE FEED</span>
-          </div>
           <CommunityGate />
         </section>
 
