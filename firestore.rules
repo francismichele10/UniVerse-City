@@ -166,6 +166,21 @@ service cloud.firestore {
           || isAdmin());
       }
 
+      match /reposts/{uid} {
+        allow read: if true;
+        allow create: if request.auth != null && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['uid', 'displayName', 'username', 'photoURL', 'createdAt'])
+          && request.resource.data.uid == uid
+          && request.resource.data.displayName is string
+          && request.resource.data.displayName.size() > 0
+          && request.resource.data.displayName.size() <= 100
+          && request.resource.data.username is string
+          && (request.resource.data.photoURL == null || request.resource.data.photoURL is string)
+          && request.resource.data.createdAt is timestamp;
+        allow update: if false;
+        allow delete: if request.auth != null && request.auth.uid == uid;
+      }
+
       match /comments/{commentId} {
         allow read: if get(/databases/$(database)/documents/projects/$(projectId)).data.status == 'approved' || isAdmin();
         allow create: if request.auth != null
@@ -343,7 +358,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/communityProfiles/$(request.auth.uid))
         && request.resource.data.authorName == get(/databases/$(database)/documents/communityProfiles/$(request.auth.uid)).data.displayName
         && request.resource.data.authorPhotoURL == get(/databases/$(database)/documents/communityProfiles/$(request.auth.uid)).data.photoURL
-        && request.resource.data.keys().hasOnly(['text', 'authorUid', 'authorName', 'authorPhotoURL', 'status', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['text', 'authorUid', 'authorName', 'authorPhotoURL', 'status', 'createdAt', 'imageUrl', 'quotePost'])
         && request.resource.data.keys().hasAll(['text', 'authorUid', 'authorName', 'authorPhotoURL', 'status', 'createdAt'])
         && request.resource.data.authorUid == request.auth.uid
         && request.resource.data.authorName is string
@@ -354,7 +369,9 @@ service cloud.firestore {
         && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 280
         && request.resource.data.status == 'published'
-        && request.resource.data.createdAt is timestamp;
+        && request.resource.data.createdAt is timestamp
+        && (!('imageUrl' in request.resource.data) || request.resource.data.imageUrl is string)
+        && (!('quotePost' in request.resource.data) || (request.resource.data.quotePost is map && request.resource.data.quotePost.keys().hasOnly(['id', 'text', 'authorUid', 'authorName', 'authorPhotoURL']) && request.resource.data.quotePost.id is string && request.resource.data.quotePost.text is string && request.resource.data.quotePost.text.size() <= 280 && request.resource.data.quotePost.authorUid is string && request.resource.data.quotePost.authorName is string && (request.resource.data.quotePost.authorPhotoURL == null || request.resource.data.quotePost.authorPhotoURL is string)));
       allow delete: if request.auth != null && (resource.data.authorUid == request.auth.uid || isAdmin());
       allow update: if (isAdmin()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
