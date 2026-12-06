@@ -133,9 +133,7 @@ async function readReferencedImageKeys(accessToken: string) {
 }
 
 export async function GET(request: Request) {
-  if (process.env.COMMUNITY_R2_CLEANUP_ENABLED !== 'true') {
-    return json({ mode: 'disabled', message: 'Community R2 cleanup is waiting for its Firebase read-only service account configuration.' });
-  }
+  const dryRun = new URL(request.url).searchParams.get('dryRun') === '1';
   const secret = process.env.CRON_SECRET;
   const authorization = request.headers.get('authorization') || '';
   const supplied = authorization.replace(/^Bearer\s+/i, '');
@@ -145,8 +143,9 @@ export async function GET(request: Request) {
     || !timingSafeEqual(suppliedBytes, secretBytes)) {
     return json({ error: 'Unauthorized.' }, 401);
   }
-
-  const dryRun = new URL(request.url).searchParams.get('dryRun') === '1';
+  if (process.env.COMMUNITY_R2_CLEANUP_ENABLED !== 'true' && !dryRun) {
+    return json({ mode: 'disabled', message: 'Automatic deletion is disabled until the Firestore service account is configured and the dry run is reviewed.' });
+  }
   try {
     const account = readServiceAccount();
     const accessToken = await getFirestoreAccessToken(account);
