@@ -47,7 +47,21 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp;
 
-      allow update: if isAdmin()
+      function permanentBadgeType() {
+        return uid == 'fWW8huMp3Th8nSvQvLRUCA0nnpA3' || uid == 'Kmb37k19HFU5x79hx63sA6si4MN2'
+          ? 'founder'
+          : uid == 'v8ch9T0lpLXw6aMG7D52F4Szahz2' ? 'official' : null;
+      }
+
+      function permanentBadgeIsPreserved() {
+        return permanentBadgeType() == null
+          || (
+            request.resource.data.verified == true
+            && request.resource.data.verificationType == permanentBadgeType()
+          );
+      }
+
+      allow update: if (isAdmin() && permanentBadgeIsPreserved())
         || (request.auth != null && request.auth.uid == uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'photoKey', 'bio', 'updatedAt'])
           && request.resource.data.displayName is string
