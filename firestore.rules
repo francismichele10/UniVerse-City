@@ -30,7 +30,7 @@ service cloud.firestore {
     match /communityProfiles/{uid} {
       allow read: if true;
       allow create: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'username', 'photoURL', 'verified', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'username', 'photoURL', 'photoKey', 'verified', 'createdAt', 'updatedAt'])
         && request.resource.data.uid == uid
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() >= 2
@@ -38,13 +38,19 @@ service cloud.firestore {
         && request.resource.data.username is string
         && request.resource.data.username.matches('^[a-z0-9_]{3,20}$')
         && (request.resource.data.photoURL is string || request.resource.data.photoURL == null)
+        && (!('photoKey' in request.resource.data) || request.resource.data.photoKey == null || request.resource.data.photoKey is string)
         && request.resource.data.verified == false
         && getAfter(/databases/$(database)/documents/communityUsernames/$(request.resource.data.username)).data.uid == uid
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp;
       allow update: if isAdmin()
         || (request.auth != null && request.auth.uid == uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photoURL', 'updatedAt']));
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'photoKey', 'updatedAt'])
+          && request.resource.data.displayName is string
+          && request.resource.data.displayName.size() >= 2
+          && request.resource.data.displayName.size() <= 60
+          && (request.resource.data.photoURL is string || request.resource.data.photoURL == null)
+          && (!('photoKey' in request.resource.data) || request.resource.data.photoKey == null || request.resource.data.photoKey is string));
       allow delete: if isAdmin();
     }
 
