@@ -37,7 +37,7 @@ export function SiteAccountButton() {
       href={href}
       aria-label={`Open ${name} profile`}
       title={name}
-      className="inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#e4e0d8] bg-white shadow-sm transition hover:border-[#9a6a36] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9a6a36] focus-visible:ring-offset-2"
+      className="inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#e4e0d8] bg-white shadow-sm transition hover:border-[#9a6a36] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9a6a36] focus-visible:ring-offset-2"
     >
       {photoURL
         ? <img src={photoURL} alt="" className="h-full w-full object-cover" />
