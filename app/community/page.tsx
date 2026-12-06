@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export default function CommunityPage() {
   return (
     <main className="community-page min-h-screen">
-      <header className="community-topbar sticky top-0 z-40 h-16">
+      <header className="community-topbar fixed inset-x-0 top-0 z-50 h-16">
         <div className="relative mx-auto flex h-16 max-w-[1440px] items-center px-3">
           <div className="absolute left-5 top-[calc(50%+12px)] -translate-y-1/2">
             <SiteAccountButton />
