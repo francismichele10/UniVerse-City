@@ -499,7 +499,37 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { if (focusInput && user) { const timer = window.setTimeout(() => commentInputRef.current?.focus(), 180); return () => window.clearTimeout(timer); } }, [focusInput, user]);
+  const [visualViewportBox, setVisualViewportBox] = useState({ height: 0, top: 0 });
+
+  // Mobile browsers resize the visual viewport when the keyboard opens.
+  // Track it so the conversation and reply composer stay inside the visible area.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const updateViewport = () => setVisualViewportBox({
+      height: Math.round(viewport?.height || window.innerHeight),
+      top: Math.round(viewport?.offsetTop || 0),
+    });
+    updateViewport();
+    viewport?.addEventListener('resize', updateViewport);
+    viewport?.addEventListener('scroll', updateViewport);
+    window.addEventListener('resize', updateViewport);
+    return () => {
+      viewport?.removeEventListener('resize', updateViewport);
+      viewport?.removeEventListener('scroll', updateViewport);
+      window.removeEventListener('resize', updateViewport);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!focusInput || !user) return;
+    const timer = window.setTimeout(() => {
+      const input = commentInputRef.current;
+      if (!input) return;
+      input.focus({ preventScroll: true });
+      input.scrollIntoView({ block: 'nearest', behavior: 'instant' as ScrollBehavior });
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [focusInput, user]);
 
   const loadComments = useCallback(async () => {
     setLoading(true);
@@ -599,8 +629,8 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
     </div>;
   }
 
-  return <section role="dialog" aria-modal="true" aria-label="Post conversation" className="fixed inset-0 z-[70] flex justify-center overflow-hidden bg-white text-[#0f1419]">
-    <div className="flex h-[100dvh] w-full max-w-[680px] flex-col border-x border-[#eff3f4] bg-white">
+  return <section role="dialog" aria-modal="true" aria-label="Post conversation" style={visualViewportBox.height ? { top: visualViewportBox.top, height: visualViewportBox.height } : undefined} className="fixed inset-x-0 top-0 z-[70] flex justify-center overflow-hidden bg-white text-[#0f1419]">
+    <div className="flex h-full min-h-0 w-full max-w-[680px] flex-col border-x border-[#eff3f4] bg-white">
       <header className="z-10 flex h-14 shrink-0 items-center gap-7 border-b border-[#eff3f4] bg-white/95 px-4 backdrop-blur sm:px-5">
         <button type="button" onClick={onClose} aria-label="Back to community" className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-[#0f1419] transition hover:bg-[#eff3f4]">
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
@@ -608,7 +638,7 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
         <div><h2 className="text-[17px] font-bold leading-5">Post</h2><p className="mt-0.5 text-[11px] text-[#536471]">{comments.length} {comments.length === 1 ? 'reply' : 'replies'}</p></div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="community-conversation-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain" style={{ WebkitOverflowScrolling: "touch" }}>
         <article className="px-4 pb-5 pt-5 sm:px-5 sm:pt-6">
           <div className="flex items-start gap-3">
             <Avatar name={post.authorName} photoURL={post.authorPhotoURL} size="post"/>
