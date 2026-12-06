@@ -15,8 +15,8 @@ export function VerificationBadge({
       className={className}
       focusable="false"
     >
-      <circle cx="12" cy="12" r="10.5" fill="#8A5A32" />
-      <circle cx="12" cy="12" r="9.35" stroke="#D9B27C" strokeWidth="0.8" />
+      <circle cx="12" cy="12" r="10.5" fill="#1D9BF0" />
+      <circle cx="12" cy="12" r="9.35" stroke="#8ECDF8" strokeWidth="0.8" />
       <path
         d="M7.25 12.15L10.35 15.2L16.85 8.85"
         stroke="#FFFDF8"
