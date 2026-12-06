@@ -249,6 +249,10 @@ export function CommunityFeed() {
     const preview = URL.createObjectURL(file);
     try {
       if (imageKey) await deleteCommunityImage(imageKey);
+      if (imagePreview) URL.revokeObjectURL(imagePreview);
+      setImageKey('');
+      setImageUrl('');
+      setImagePreview(preview);
       const token = await user.getIdToken();
       const response = await fetch('/api/community/media?kind=post', {
         method: 'POST',
@@ -257,12 +261,13 @@ export function CommunityFeed() {
       });
       if (!response.ok) throw new Error(await response.text() || 'Image upload failed.');
       const uploaded = await response.json() as { key: string; url: string };
-      if (imagePreview) URL.revokeObjectURL(imagePreview);
-      setImagePreview(preview);
       setImageUrl(uploaded.url);
       setImageKey(uploaded.key);
     } catch (err) {
       URL.revokeObjectURL(preview);
+      setImagePreview('');
+      setImageUrl('');
+      setImageKey('');
       setError((err as Error).message || 'Image upload failed.');
     } finally { setUploadingImage(false); }
   }
@@ -413,7 +418,7 @@ export function CommunityFeed() {
           : posts.length === 0 ? <div className="rounded-[24px] border border-dashed border-[#d8c7aa] bg-[#fffaf2] px-5 py-14 text-center"><p className="font-serif text-2xl text-[#3e2b19]">It’s quiet in here. For now.</p><p className="mt-2 text-sm leading-6 text-[#81786c]">Be the first to start a conversation with other students.</p></div>
           : <div className="space-y-0">
             {posts.map(post => <article id={`post-${post.id}`} key={post.id} className="flex items-start gap-2.5 border-b border-gray-100 bg-white px-3.5 py-2.5">
-              <Avatar name={post.authorName} photoURL={post.authorPhotoURL} size="post"/>
+              <Avatar name={profiles[post.authorUid]?.displayName || post.authorName} photoURL={profiles[post.authorUid] ? profiles[post.authorUid].photoURL : post.authorPhotoURL} size="post"/>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-1">
                   <div className="flex min-w-0 items-center gap-1">
