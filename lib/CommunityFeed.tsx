@@ -16,11 +16,24 @@ import { signInReader, watchReaderAuth } from '@/lib/readerAuth';
 import { formatRelativeTime } from '@/lib/date';
 import { getCommunityProfile, type CommunityProfile } from '@/lib/communityProfiles';
 import { VerificationBadge } from '@/lib/VerificationBadge';
+import { uploadImageToCloudinary } from '@/lib/cloudinary';
 
 type CommunityComment = {
   id: string; text: string; authorUid: string; authorName: string;
   authorPhotoURL: string | null; parentId: string | null; createdAt: unknown;
 };
+
+function formatXTime(value: unknown) {
+  const raw = value as { toDate?: () => Date; seconds?: number } | Date | string | number | null;
+  const date = raw instanceof Date ? raw : raw && typeof raw === 'object' && 'toDate' in raw && typeof raw.toDate === 'function' ? raw.toDate() : raw && typeof raw === 'object' && 'seconds' in raw ? new Date(raw.seconds * 1000) : raw ? new Date(raw as string | number) : null;
+  if (!date || Number.isNaN(date.getTime())) return 'now';
+  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  if (seconds < 60) return 'now';
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`;
+  if (seconds < 7 * 86400) return `${Math.floor(seconds / 86400)}d`;
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
 
 function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase() || 'U';
@@ -42,6 +55,15 @@ export function CommunityFeed() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [text, setText] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [imagePreview, setImagePreview] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [quotedPost, setQuotedPost] = useState<CommunityPost | null>(null);
+  const [repostMenuPost, setRepostMenuPost] = useState<CommunityPost | null>(null);
+  const [repostedIds, setRepostedIds] = useState<string[]>([]);
+  const [pendingRepostIds, setPendingRepostIds] = useState<string[]>([]);
+  const [repostCounts, setRepostCounts] = useState<Record<string, number>>({});
+  const [repostLabels, setRepostLabels] = useState<Record<string, string>>({});
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingPost, setEditingPost] = useState<CommunityPost | null>(null);
   const [openPostMenu, setOpenPostMenu] = useState<string | null>(null);
@@ -74,21 +96,32 @@ export function CommunityFeed() {
           getDocs(collection(db, 'communityPosts', post.id, 'likes')),
           getDocs(collection(db, 'communityPosts', post.id, 'comments')),
         ]);
-        return [post.id, likes.size, comments.size] as const;
+        const reposts = await getDocs(collection(db, 'communityPosts', post.id, 'reposts'));
+        const mine = user ? reposts.docs.some(item => item.id === user.uid) : false;
+        const latest = reposts.docs[0]?.data()?.displayName as string | undefined;
+        return [post.id, likes.size, comments.size, reposts.size, mine, latest || 'A student'] as const;
       }));
       const nextLikes: Record<string, number> = {};
       const nextComments: Record<string, number> = {};
+      const nextReposts: Record<string, number> = {};
+      const nextRepostLabels: Record<string, string> = {};
       countResults.forEach(result => {
         if (result.status === 'fulfilled') {
-          const [id, likes, comments] = result.value;
+          const [id, likes, comments, reposts, mine, latest] = result.value;
           nextLikes[id] = likes;
           nextComments[id] = comments;
+          nextReposts[id] = reposts;
+          if (latest) nextRepostLabels[id] = latest;
+          if (mine) nextRepostLabels[id] = 'You';
         } else {
           console.error('Community post counts could not be loaded:', result.reason);
         }
       });
       setLikeCounts(nextLikes);
       setCommentCounts(nextComments);
+      setRepostCounts(nextReposts);
+      setRepostLabels(nextRepostLabels);
+      setRepostedIds(Object.entries(nextRepostLabels).filter(([, label]) => label === 'You').map(([id]) => id));
 
       if (user) {
         const likedResults = await Promise.allSettled(result.posts.map(async post =>
@@ -140,14 +173,52 @@ export function CommunityFeed() {
     if (!ownProfile || !text.trim() || publishing) return;
     setPublishing(true); setError('');
     try {
-      await publishCommunityPost({ text, authorUid: user.uid, authorName: ownProfile.displayName, authorPhotoURL: ownProfile.photoURL });
-      setText(''); setComposerOpen(false); await loadFirstPage();
+      let uploadedImageUrl = imageUrl;
+      if (imagePreview && !uploadedImageUrl) throw new Error('Please wait for the image upload to finish.');
+      await publishCommunityPost({ text, authorUid: user.uid, authorName: ownProfile.displayName, authorPhotoURL: ownProfile.photoURL, imageUrl: uploadedImageUrl || null, quotePost: quotedPost ? { id: quotedPost.id, text: quotedPost.text, authorUid: quotedPost.authorUid, authorName: quotedPost.authorName, authorPhotoURL: quotedPost.authorPhotoURL } : null });
+      setText(''); setImageUrl(''); setImagePreview(''); setQuotedPost(null); setComposerOpen(false); await loadFirstPage();
     } catch (err) {
       const code = (err as { code?: string })?.code;
       setError(code === 'permission-denied'
         ? 'Your account currently has a Community posting restriction. If you think this is a mistake, contact the UniVerse-City team.'
         : 'Your post couldn’t be published. Please try again.');
     } finally { setPublishing(false); }
+  }
+
+  async function handleRepost(post: CommunityPost) {
+    if (!user) { await handleSignIn(); setRepostMenuPost(null); return; }
+    const postId = post.id;
+    if (pendingRepostIds.includes(postId)) return;
+    const wasReposted = repostedIds.includes(postId);
+    setPendingRepostIds(ids => [...ids, postId]);
+    setRepostedIds(ids => wasReposted ? ids.filter(id => id !== postId) : [...ids, postId]);
+    setRepostCounts(counts => ({ ...counts, [postId]: Math.max(0, (counts[postId] || 0) + (wasReposted ? -1 : 1)) }));
+    setRepostLabels(labels => ({ ...labels, [postId]: wasReposted ? '' : 'You' }));
+    setRepostMenuPost(null);
+    const ref = doc(db, 'communityPosts', postId, 'reposts', user.uid);
+    try {
+      const existing = await getDoc(ref);
+      if (wasReposted && existing.exists()) await deleteDoc(ref);
+      else if (!wasReposted && !existing.exists()) await setDoc(ref, { uid: user.uid, displayName: ownProfile?.displayName || user.displayName || 'A student', username: ownProfile?.username || '', photoURL: ownProfile?.photoURL || user.photoURL || null, createdAt: serverTimestamp() });
+    } catch (err) {
+      setRepostedIds(ids => wasReposted ? [...ids, postId] : ids.filter(id => id !== postId));
+      setRepostCounts(counts => ({ ...counts, [postId]: Math.max(0, (counts[postId] || 0) + (wasReposted ? 1 : -1)) }));
+      setRepostLabels(labels => ({ ...labels, [postId]: wasReposted ? 'You' : '' }));
+      setError('Your repost could not be saved. Please try again.');
+      console.error('Community repost failed:', err);
+    } finally { setPendingRepostIds(ids => ids.filter(id => id !== postId)); }
+  }
+
+  async function handleImageSelect(file?: File) {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { setError('Choose a JPG, PNG or WebP image.'); return; }
+    if (file.size > 5 * 1024 * 1024) { setError('Images must be 5 MB or smaller.'); return; }
+    setUploadingImage(true); setError('');
+    const preview = URL.createObjectURL(file);
+    setImagePreview(preview); setImageUrl('');
+    try { const url = await uploadImageToCloudinary(file); setImageUrl(url); }
+    catch (err) { setImagePreview(''); setError((err as Error).message || 'Image upload failed.'); }
+    finally { setUploadingImage(false); }
   }
 
   async function handleLike(postId: string) {
@@ -278,10 +349,10 @@ export function CommunityFeed() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-1">
                   <div className="flex min-w-0 items-center gap-1">
-                    <span className="max-w-[44%] shrink-0 truncate text-[14px] font-bold text-gray-900">{profiles[post.authorUid]?.displayName || post.authorName}</span>
+                    <span className="max-w-[38%] shrink-0 truncate text-[14px] font-bold text-gray-900">{profiles[post.authorUid]?.displayName || post.authorName}</span>
                     {profiles[post.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0"/>}
-                    <span className="min-w-0 truncate text-[13px] text-gray-500">
-                      @{profiles[post.authorUid]?.username || post.authorUid.slice(0, 8)} · {formatRelativeTime(post.createdAt)}
+                    <span className="min-w-0 flex-1 truncate text-[13px] text-gray-500">
+                      @{profiles[post.authorUid]?.username || post.authorUid.slice(0, 8)} · {formatXTime(post.createdAt)}
                     </span>
                   </div>
                   <div className="relative shrink-0">
@@ -295,31 +366,17 @@ export function CommunityFeed() {
                   </div>
                 </div>
 
+                {repostLabels[post.id] && <div className="mb-1 flex items-center gap-2 text-[12px] font-medium text-gray-500"><span className="text-[#00BA7C]">↻</span><span>{repostLabels[post.id] === 'You' ? 'You reposted' : `${repostLabels[post.id]} reposted`}</span></div>}
                 <p className="mt-0.5 whitespace-pre-wrap break-words text-[14px] leading-[19px] text-gray-900">{post.text}</p>
+                {post.imageUrl && <img src={post.imageUrl} alt="Post attachment" className="mt-3 max-h-[420px] w-full rounded-2xl border border-gray-100 object-cover" />}
+                {post.quotePost && <div className="mt-3 rounded-2xl border border-gray-200 p-3"><p className="text-xs font-semibold text-gray-700">{post.quotePost.authorName}</p><p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{post.quotePost.text}</p></div>}
                 {Boolean(post.editedAt) && <span className="mt-0.5 inline-block text-[11px] text-gray-500">Edited</span>}
 
-                <div className="mt-2 flex items-center justify-between pr-4 text-gray-500">
-                  <button type="button" onClick={event => { setActivePost(post); event.currentTarget.blur(); }} aria-label="Reply" className="inline-flex items-center gap-1.5 rounded-full text-gray-500 hover:text-sky-500">
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.7-3.1A8 8 0 1 1 20 11.5Z" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                    <span className="text-[12px]">{commentCounts[post.id] || 0}</span>
-                  </button>
-                  <span aria-label="Reposts" className="inline-flex items-center gap-1.5">
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/></svg>
-                    <span className="text-[12px]">0</span>
-                  </span>
-                  <button type="button" onClick={() => void handleLike(post.id)} aria-pressed={likedIds.includes(post.id)} disabled={pendingLikeIds.includes(post.id)}
-                    aria-label={pendingLikeIds.includes(post.id) ? 'Saving like' : likedIds.includes(post.id) ? 'Unlike post' : 'Like post'}
-                    style={{ WebkitTapHighlightColor: 'transparent' }} className={`inline-flex items-center gap-1.5 rounded-full text-gray-500 transition-colors disabled:cursor-wait disabled:opacity-60 ${likedIds.includes(post.id) ? 'text-pink-600' : 'hover:text-pink-500'}`}>
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill={likedIds.includes(post.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7"><path d="M20.8 8.8c0 5.1-8.8 11-8.8 11s-8.8-5.9-8.8-11A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.6Z" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                    <span className="text-[12px]">{likeCounts[post.id] || 0}</span>
-                  </button>
-                  <span aria-label="Views" className="inline-flex items-center gap-1.5">
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
-                    <span className="text-[12px]">0</span>
-                  </span>
-                  <button type="button" onClick={() => void handleShare(post)} aria-label="Share post" className="inline-flex items-center rounded-full text-gray-500 hover:text-sky-500">
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6"/></svg>
-                  </button>
+                <div className="mt-2 flex items-center justify-between pr-1 text-gray-500">
+                  <button type="button" onClick={event => { setActivePost(post); event.currentTarget.blur(); }} aria-label="Reply" className="inline-flex items-center gap-1.5 text-gray-500 hover:text-[#1D9BF0]"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.7-3.1A8 8 0 1 1 20 11.5Z" strokeLinecap="round" strokeLinejoin="round"/></svg><span className="text-[12px]">{commentCounts[post.id] || 0}</span></button>
+                  <button type="button" onClick={() => setRepostMenuPost(post)} aria-label="Repost or quote" aria-pressed={repostedIds.includes(post.id)} className={`inline-flex items-center gap-1.5 ${repostedIds.includes(post.id) ? 'text-[#00BA7C]' : 'text-gray-500 hover:text-[#00BA7C]'}`}><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/></svg><span className="text-[12px]">{repostCounts[post.id] || 0}</span></button>
+                  <button type="button" onClick={() => void handleLike(post.id)} aria-pressed={likedIds.includes(post.id)} disabled={pendingLikeIds.includes(post.id)} aria-label={likedIds.includes(post.id) ? 'Unlike post' : 'Like post'} style={{ WebkitTapHighlightColor: 'transparent' }} className={`inline-flex items-center gap-1.5 ${likedIds.includes(post.id) ? 'text-[#F91880]' : 'text-gray-500 hover:text-[#F91880]'}`}><svg viewBox="0 0 24 24" className="h-4 w-4" fill={likedIds.includes(post.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7"><path d="M20.8 8.8c0 5.1-8.8 11-8.8 11s-8.8-5.9-8.8-11A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.6Z" strokeLinecap="round" strokeLinejoin="round"/></svg><span className="text-[12px]">{likeCounts[post.id] || 0}</span></button>
+                  <button type="button" onClick={() => void handleShare(post)} aria-label="Share post" className="inline-flex items-center text-gray-500 hover:text-[#1D9BF0]"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6"/></svg></button>
                 </div>
                 {user?.uid === post.authorUid && deletingId === post.id && <p className="mt-1 text-[11px] text-gray-500">Deleting post…</p>}
               </div>
@@ -342,12 +399,27 @@ export function CommunityFeed() {
         <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
       </button>}
 
-      {composerOpen && <div className="fixed inset-0 z-[80] flex items-end justify-center bg-[#211b13]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) setComposerOpen(false); }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="compose-title" className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-[#e5ddce] bg-[#fffdf9] shadow-2xl sm:max-w-xl sm:rounded-2xl">
-          <div className="flex items-center justify-between border-b border-rule px-4 py-4 sm:px-6"><button onClick={() => { setComposerOpen(false); setEditingPost(null); setText(''); }} className="text-sm text-muted">Cancel</button><h2 id="compose-title" className="font-serif text-lg text-ink">{editingPost ? 'Edit your post' : 'Create a post'}</h2><button onClick={() => void (editingPost ? handleEditPost() : handlePublish())} disabled={!text.trim() || publishing} className="rounded-lg bg-[#8b6536] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">{publishing ? 'Saving…' : editingPost ? 'Save changes' : 'Post'}</button></div>
-          <div className="flex min-h-0 flex-1 gap-3 overflow-y-auto p-4 sm:p-6"><Avatar name={ownProfile?.displayName || 'You'} photoURL={ownProfile?.photoURL}/><div className="min-w-0 flex-1"><textarea autoFocus value={text} onChange={event => setText(event.target.value.slice(0, COMMUNITY_POST_MAX_LENGTH))} maxLength={COMMUNITY_POST_MAX_LENGTH} placeholder="What’s happening in your student community?" className="min-h-[180px] w-full resize-none bg-transparent text-base leading-7 text-ink outline-none placeholder:text-[#a09a8e] sm:min-h-[240px] sm:text-lg"/><div className="border-t border-rule pt-3 text-right text-xs text-muted">{text.length}/{COMMUNITY_POST_MAX_LENGTH}</div></div></div>
-        </section>
+      {composerOpen && <div className="fixed inset-0 z-[90] flex h-[100dvh] flex-col bg-white text-[#0f1419]" role="dialog" aria-modal="true" aria-labelledby="compose-title">
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#eff3f4] px-4">
+          <button type="button" onClick={() => { setComposerOpen(false); setEditingPost(null); setText(''); setImageUrl(''); setImagePreview(''); setQuotedPost(null); }} className="text-[15px] text-[#0f1419]">Cancel</button>
+          <h2 id="compose-title" className="sr-only">{editingPost ? 'Edit post' : 'Create post'}</h2>
+          <button type="button" onClick={() => void (editingPost ? handleEditPost() : handlePublish())} disabled={!text.trim() || publishing || uploadingImage} className="rounded-full bg-[#1D9BF0] px-5 py-2 text-sm font-bold text-white disabled:opacity-50">{publishing ? 'Posting…' : editingPost ? 'Save' : 'Post'}</button>
+        </div>
+        <div className="flex min-h-0 flex-1 gap-3 overflow-y-auto px-4 py-4">
+          <Avatar name={ownProfile?.displayName || 'You'} photoURL={ownProfile?.photoURL} size="post" />
+          <div className="min-w-0 flex-1">
+            <textarea autoFocus value={text} onChange={event => setText(event.target.value.slice(0, COMMUNITY_POST_MAX_LENGTH))} maxLength={COMMUNITY_POST_MAX_LENGTH} placeholder="What's happening?" className="min-h-[180px] w-full resize-none border-0 bg-transparent p-0 text-[17px] leading-6 text-[#0f1419] outline-none placeholder:text-[#536471]" />
+            {imagePreview && <div className="relative mt-3"><img src={imagePreview} alt="Selected upload preview" className="max-h-[360px] w-full rounded-2xl object-cover" /><button type="button" onClick={() => { setImagePreview(''); setImageUrl(''); }} aria-label="Remove image" className="absolute right-2 top-2 rounded-full bg-black/70 px-3 py-1 text-sm text-white">×</button>{uploadingImage && <p className="mt-1 text-xs text-[#536471]">Uploading image…</p>}</div>}
+            {quotedPost && <div className="mt-3 overflow-hidden rounded-2xl border border-[#cfd9de] p-3"><div className="flex items-center justify-between"><span className="text-sm font-bold">{quotedPost.authorName}</span><button type="button" onClick={() => setQuotedPost(null)} className="text-xs text-[#536471]">Remove</button></div><p className="mt-1 line-clamp-4 whitespace-pre-wrap text-sm text-[#536471]">{quotedPost.text}</p></div>}
+          </div>
+        </div>
+        <div className="sticky bottom-0 flex shrink-0 items-center justify-between border-t border-[#eff3f4] bg-white px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+          <label className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#1D9BF0] hover:bg-[#e8f5fd]" aria-label="Add image"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg><input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={event => { void handleImageSelect(event.target.files?.[0]); event.currentTarget.value=''; }} /></label>
+          <div className="relative flex h-8 w-8 items-center justify-center"><svg viewBox="0 0 36 36" className="h-8 w-8 -rotate-90"><circle cx="18" cy="18" r="15" fill="none" stroke="#eff3f4" strokeWidth="3"/><circle cx="18" cy="18" r="15" fill="none" stroke={text.length > 260 ? '#F4212E' : '#1D9BF0'} strokeWidth="3" strokeLinecap="round" strokeDasharray={94.25} strokeDashoffset={94.25 * (1 - text.length / COMMUNITY_POST_MAX_LENGTH)} /></svg><span className="absolute text-[9px] text-[#536471]">{COMMUNITY_POST_MAX_LENGTH - text.length}</span></div>
+        </div>
       </div>}
+
+      {repostMenuPost && <div className="fixed inset-0 z-[85] flex items-end justify-center bg-black/35 sm:items-center sm:p-4" onMouseDown={event => { if (event.target === event.currentTarget) setRepostMenuPost(null); }}><section role="dialog" aria-modal="true" aria-label="Repost options" className="w-full rounded-t-2xl bg-white pb-[max(18px,env(safe-area-inset-bottom))] pt-3 shadow-2xl sm:max-w-sm sm:rounded-2xl"><div className="mx-auto mb-3 h-1 w-10 rounded-full bg-gray-300 sm:hidden"/><button type="button" onClick={() => void handleRepost(repostMenuPost)} className="flex w-full items-center gap-4 px-5 py-4 text-left text-[15px] font-semibold text-[#0f1419] hover:bg-gray-50"><span className="text-xl">↻</span>{repostedIds.includes(repostMenuPost.id) ? 'Undo repost' : 'Repost'}</button><button type="button" onClick={() => { setQuotedPost(repostMenuPost); setText(''); setImageUrl(''); setImagePreview(''); setComposerOpen(true); setRepostMenuPost(null); }} className="flex w-full items-center gap-4 px-5 py-4 text-left text-[15px] font-semibold text-[#0f1419] hover:bg-gray-50"><span className="text-xl">▤</span>Quote</button><button type="button" onClick={() => setRepostMenuPost(null)} className="mt-1 w-full border-t border-gray-100 px-5 py-4 text-left text-sm text-[#536471]">Cancel</button></section></div>}
 
       {reportingPost && <div className="fixed inset-0 z-[95] flex items-end justify-center bg-[#211b13]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5">
         <section role="dialog" aria-modal="true" aria-labelledby="report-title" className="w-full rounded-t-2xl border border-[#e5ddce] bg-[#fffdf9] p-5 shadow-2xl sm:max-w-lg sm:rounded-2xl">
