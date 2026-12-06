@@ -113,35 +113,44 @@ export function CommunityFeed() {
 
   const loadFirstPage = useCallback(async () => {
     setLoading(true); setError('');
+    const startedAt = Date.now();
     try {
       const result = await getCommunityPosts();
       setPosts(result.posts); setCursor(result.cursor); setHasMore(result.hasMore);
 
-      // Post retrieval is the critical path. Counts and personal like state are
-      // supplementary, so a denied/missing subcollection must not hide the feed.
-      const countResults = await Promise.allSettled(result.posts.map(async post => {
-        const [likes, comments] = await Promise.all([getDocs(collection(db, 'communityPosts', post.id, 'likes')), getDocs(collection(db, 'communityPosts', post.id, 'comments'))]);
-        return [post.id, likes.size, comments.size] as const;
-      }));
-      const nextLikes: Record<string, number> = {};
-      const nextComments: Record<string, number> = {};
-      countResults.forEach(result => {
-        if (result.status === 'fulfilled') {
-          const [id, likes, comments] = result.value;
-          nextLikes[id] = likes;
-          nextComments[id] = comments;
-        } else {
-          console.error('Community post counts could not be loaded:', result.reason);
-        }
+      // Render the timeline as soon as the posts arrive. Counts and the
+      // signed-in reader's like state are secondary and must never delay it.
+      const remainingSkeletonTime = Math.max(0, 1800 - (Date.now() - startedAt));
+      if (remainingSkeletonTime) await new Promise(resolve => window.setTimeout(resolve, remainingSkeletonTime));
+      setLoading(false);
+
+      void Promise.allSettled([
+        ...result.posts.map(async post => {
+          const [likes, comments] = await Promise.all([
+            getDocs(collection(db, 'communityPosts', post.id, 'likes')),
+            getDocs(collection(db, 'communityPosts', post.id, 'comments')),
+          ]);
+          return { id: post.id, likes: likes.size, comments: comments.size };
+        }),
+      ]).then(rows => {
+        const nextLikes: Record<string, number> = {};
+        const nextComments: Record<string, number> = {};
+        rows.forEach(row => {
+          if (row.status === 'fulfilled') {
+            nextLikes[row.value.id] = row.value.likes;
+            nextComments[row.value.id] = row.value.comments;
+          } else console.error('Community post counts could not be loaded:', row.reason);
+        });
+        setLikeCounts(current => ({ ...current, ...nextLikes }));
+        setCommentCounts(current => ({ ...current, ...nextComments }));
       });
-      setLikeCounts(nextLikes);
-      setCommentCounts(nextComments);
 
       if (user) {
-        const likedResults = await Promise.allSettled(result.posts.map(async post =>
-          (await getDoc(doc(db, 'communityPosts', post.id, 'likes', user.uid))).exists() ? post.id : null));
-        setLikedIds(likedResults.flatMap(item => item.status === 'fulfilled' && item.value ? [item.value] : []));
-        likedResults.filter(item => item.status === 'rejected').forEach(item => console.error('Community like state could not be loaded:', item.reason));
+        void Promise.allSettled(result.posts.map(async post =>
+          (await getDoc(doc(db, 'communityPosts', post.id, 'likes', user.uid))).exists() ? post.id : null
+        )).then(rows => {
+          setLikedIds(rows.flatMap(row => row.status === 'fulfilled' && row.value ? [row.value] : []));
+        });
       } else setLikedIds([]);
     } catch (err) {
       console.error('Community feed request failed:', err);
@@ -151,7 +160,8 @@ export function CommunityFeed() {
         : code === 'permission-denied'
           ? 'Access to Community posts was denied. Please check the Firestore security rules.'
           : 'We couldn’t load the community posts. Please refresh and try again.');
-    } finally { setLoading(false); }
+      setLoading(false);
+    }
   }, [user]);
 
   useEffect(() => {
@@ -394,7 +404,17 @@ export function CommunityFeed() {
         {notice && <p role="status" className="mb-4 rounded-xl border border-[#d8c7aa] bg-[#f6efdf] px-4 py-3 text-sm text-[#65491f]">{notice}<button type="button" onClick={() => setNotice('')} className="ml-2 font-semibold underline">Dismiss</button></p>}
         {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
-        {loading ? <div className="rounded-[24px] border border-[#eadfce] bg-[#fffaf2] py-14 text-center text-sm text-[#81786c]">Loading conversations…</div>
+        {loading ? <div aria-label="Loading Community posts" aria-busy="true" className="divide-y divide-[#edf0f3] bg-white">
+          {Array.from({ length: 6 }, (_, index) => <div key={index} className="flex animate-pulse items-start gap-3 px-4 py-5 sm:px-5">
+            <div className="h-10 w-10 shrink-0 rounded-full bg-[#edf0f3]" />
+            <div className="min-w-0 flex-1 space-y-3 pt-1">
+              <div className="h-3 w-2/5 rounded-full bg-[#edf0f3]" />
+              <div className="h-3 w-full rounded-full bg-[#f1f3f5]" />
+              <div className="h-3 w-4/5 rounded-full bg-[#f1f3f5]" />
+              <div className="mt-4 h-3 w-3/5 rounded-full bg-[#f5f6f7]" />
+            </div>
+          </div>)}
+        </div>
           : posts.length === 0 ? <div className="rounded-[24px] border border-dashed border-[#d8c7aa] bg-[#fffaf2] px-5 py-14 text-center"><p className="font-serif text-2xl text-[#3e2b19]">It’s quiet in here. For now.</p><p className="mt-2 text-sm leading-6 text-[#81786c]">Be the first to start a conversation with other students.</p></div>
           : <div className="space-y-0">
             {posts.map(post => <article id={`post-${post.id}`} key={post.id} onClick={() => openComments(post)} className="flex cursor-pointer items-start gap-3 border-b border-gray-100 bg-white px-4 py-6 transition-colors hover:bg-[#fcfcfc] sm:px-5 sm:py-7">
