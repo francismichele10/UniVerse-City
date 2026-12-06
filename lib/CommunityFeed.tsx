@@ -97,6 +97,19 @@ export function CommunityFeed() {
     setFocusCommentInput(focusInput);
   };
 
+  const openQuotedPost = async (postId: string) => {
+    try {
+      const snapshot = await getDoc(doc(db, 'communityPosts', postId));
+      if (!snapshot.exists()) {
+        setUnavailableQuoteIds(ids => ids.includes(postId) ? ids : [...ids, postId]);
+        return;
+      }
+      openComments({ id: snapshot.id, ...snapshot.data() } as CommunityPost);
+    } catch {
+      setUnavailableQuoteIds(ids => ids.includes(postId) ? ids : [...ids, postId]);
+    }
+  };
+
   useEffect(() => {
     const handlePopState = () => {
       if (!conversationHistoryRef.current) return;
@@ -424,7 +437,18 @@ export function CommunityFeed() {
 
   return (
     <div className="min-h-screen bg-[#fbf6ec]">
-      <main className="mx-auto max-w-3xl px-4 pb-28 pt-5 sm:px-6 sm:pt-7">
+      <header className="sticky top-0 z-40 border-b border-[#e8dfd0] bg-[#fffdf9]/95 shadow-[0_1px_3px_rgba(60,42,20,0.05)] backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-3xl items-center px-4 sm:px-6">
+          <Link href="/" aria-label="UniVerse-City homepage" className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#76501f] transition hover:bg-[#f3eadb]">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </Link>
+          <div className="min-w-0">
+            <h1 className="truncate text-[16px] font-bold tracking-tight text-[#3e2b19]">UniVerse-City Community</h1>
+            <p className="text-[11px] leading-4 text-[#8a7965]">Campus conversations, ideas and voices</p>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-3xl px-4 pb-28 pt-4 sm:px-6 sm:pt-5">
         {notice && <p role="status" className="mb-4 rounded-xl border border-[#d8c7aa] bg-[#f6efdf] px-4 py-3 text-sm text-[#65491f]">{notice}<button type="button" onClick={() => setNotice('')} className="ml-2 font-semibold underline">Dismiss</button></p>}
         {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
@@ -465,7 +489,7 @@ export function CommunityFeed() {
 
                 <p className="community-post-text mt-2.5 whitespace-pre-wrap break-words text-[14px] leading-5 text-gray-900">{post.text}</p>
                 {post.imageUrl && <img src={post.imageUrl} alt="Post attachment — open discussion" style={{ width: "100%", height: "auto", maxHeight: 420 }} className="mt-3 cursor-pointer rounded-2xl border border-gray-100 object-cover" />}
-                {post.quotePost && <div className={`mt-3 rounded-2xl border border-gray-200 p-3 ${unavailableQuoteIds.includes(post.quotePost.id) ? 'bg-gray-50' : ''}`}>{unavailableQuoteIds.includes(post.quotePost.id) ? <p className="text-[13px] leading-[18px] text-gray-500">This Post is Unavailable</p> : <><div className="flex flex-wrap items-center gap-1">{profiles[post.quotePost.authorUid]?.username ? <Link href={`/community/u/${profiles[post.quotePost.authorUid].username}`} onClick={event => event.stopPropagation()} className="text-xs font-semibold text-gray-700 hover:underline">{profiles[post.quotePost.authorUid]?.displayName || post.quotePost.authorName}</Link> : <p className="text-xs font-semibold text-gray-700">{post.quotePost.authorName}</p>}{profiles[post.quotePost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={profiles[post.quotePost.authorUid]?.verificationType}/>}<span className="truncate text-[11px] text-gray-500">@{profiles[post.quotePost.authorUid]?.username || post.quotePost.authorUid.slice(0,8)}</span></div><p className="community-quote-text mt-1 whitespace-pre-wrap text-[13px] leading-[18px] text-gray-800">{post.quotePost.text}</p></>}</div>}
+                {post.quotePost && <div role={unavailableQuoteIds.includes(post.quotePost.id) ? undefined : "button"} tabIndex={unavailableQuoteIds.includes(post.quotePost.id) ? undefined : 0} aria-label="Open original post and its replies" onClick={event => { event.stopPropagation(); if (!unavailableQuoteIds.includes(post.quotePost!.id)) void openQuotedPost(post.quotePost!.id); }} onKeyDown={event => { if ((event.key === "Enter" || event.key === " ") && !unavailableQuoteIds.includes(post.quotePost!.id)) { event.preventDefault(); event.stopPropagation(); void openQuotedPost(post.quotePost!.id); } }} className={`mt-3 rounded-2xl border border-gray-200 p-3 ${unavailableQuoteIds.includes(post.quotePost.id) ? 'bg-gray-50' : 'cursor-pointer transition-colors hover:bg-gray-50'}`}>{unavailableQuoteIds.includes(post.quotePost.id) ? <p className="text-[13px] leading-[18px] text-gray-500">This Post is Unavailable</p> : <><div className="flex flex-wrap items-center gap-1">{profiles[post.quotePost.authorUid]?.username ? <Link href={`/community/u/${profiles[post.quotePost.authorUid].username}`} onClick={event => event.stopPropagation()} className="text-xs font-semibold text-gray-700 hover:underline">{profiles[post.quotePost.authorUid]?.displayName || post.quotePost.authorName}</Link> : <p className="text-xs font-semibold text-gray-700">{post.quotePost.authorName}</p>}{profiles[post.quotePost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={profiles[post.quotePost.authorUid]?.verificationType}/>}<span className="truncate text-[11px] text-gray-500">@{profiles[post.quotePost.authorUid]?.username || post.quotePost.authorUid.slice(0,8)}</span></div><p className="community-quote-text mt-1 whitespace-pre-wrap text-[13px] leading-[18px] text-gray-800">{post.quotePost.text}</p><p className="mt-2 text-[11px] font-medium text-[#1d9bf0]">View original post · replies</p></>}</div>}
                 {Boolean(post.editedAt) && <span className="mt-0.5 inline-block text-[11px] text-gray-500">Edited</span>}
 
                 <div onClick={event => event.stopPropagation()} className="mt-3 flex items-center justify-between px-1 pr-2 pt-0.5 text-gray-500 sm:mt-3">
@@ -537,7 +561,7 @@ export function CommunityFeed() {
 
 function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, onCommentAdded }: {
   post: CommunityPost; user: User | null; ownProfile: CommunityProfile | null; focusInput: boolean;
-  onClose: () => void; onSignIn: () => Promise<void>; onCommentAdded: () => void;
+  onClose: () => void; onSignIn: () => Promise<void>; onOpenQuotedPost: (id: string) => Promise<void>; onCommentAdded: () => void;
 }) {
   const [comments, setComments] = useState<CommunityComment[]>([]);
   const [commentProfiles, setCommentProfiles] = useState<Record<string, CommunityProfile>>({});
@@ -715,7 +739,7 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
                 <span className="truncate text-[13px] text-[#536471]">@{commentProfiles[post.authorUid]?.username || post.authorUid.slice(0,8)} · {formatXTime(post.createdAt)}</span>
               </div>
               <p className="mt-3 whitespace-pre-wrap break-words text-[16px] leading-[1.55] text-[#0f1419]">{post.text}</p>
-              {post.quotePost && <div className="mt-3 rounded-2xl border border-[#cfd9de] p-3">{quotedSourceUnavailable ? <p className="text-sm text-[#536471]">This Post is Unavailable</p> : <><div className="flex flex-wrap items-center gap-1 text-sm font-semibold text-[#0f1419]">{commentProfiles[post.quotePost.authorUid]?.displayName || post.quotePost.authorName}{commentProfiles[post.quotePost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={commentProfiles[post.quotePost.authorUid]?.verificationType}/>}<span className="text-xs font-normal text-[#536471]">@{commentProfiles[post.quotePost.authorUid]?.username || post.quotePost.authorUid.slice(0,8)}</span></div><p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-[#536471]">{post.quotePost.text}</p></>}</div>}
+              {post.quotePost && <div role={quotedSourceUnavailable ? undefined : "button"} tabIndex={quotedSourceUnavailable ? undefined : 0} aria-label="Open original post and its replies" onClick={() => { if (!quotedSourceUnavailable) void onOpenQuotedPost(post.quotePost!.id); }} onKeyDown={event => { if ((event.key === "Enter" || event.key === " ") && !quotedSourceUnavailable) { event.preventDefault(); void onOpenQuotedPost(post.quotePost!.id); } }} className={`mt-3 rounded-2xl border border-[#cfd9de] p-3 ${quotedSourceUnavailable ? "bg-gray-50" : "cursor-pointer transition-colors hover:bg-gray-50"}`}>{quotedSourceUnavailable ? <p className="text-sm text-[#536471]">This Post is Unavailable</p> : <><div className="flex flex-wrap items-center gap-1 text-sm font-semibold text-[#0f1419]">{commentProfiles[post.quotePost.authorUid]?.displayName || post.quotePost.authorName}{commentProfiles[post.quotePost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={commentProfiles[post.quotePost.authorUid]?.verificationType}/>}<span className="text-xs font-normal text-[#536471]">@{commentProfiles[post.quotePost.authorUid]?.username || post.quotePost.authorUid.slice(0,8)}</span></div><p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-[#536471]">{post.quotePost.text}</p><p className="mt-2 text-[11px] font-medium text-[#1d9bf0]">View original post · replies</p></>}</div>}
               {post.imageUrl && <img src={post.imageUrl} alt="Post attachment" style={{ width: "100%", height: "auto", maxHeight: "70vh", objectFit: "contain" }} className="mt-4 block rounded-2xl border border-[#eff3f4]"/>}
             </div>
           </div>
