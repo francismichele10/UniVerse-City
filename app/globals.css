@@ -939,3 +939,20 @@ main {
 @media (max-width: 700px) {
   .community-page .community-floating-nav { bottom: max(22px, env(safe-area-inset-bottom)) !important; }
 }
+
+
+/* X-inspired compact type scale for the Community timeline and composer. */
+.community-page .community-timeline main article .community-post-text {
+  font-size: 14px !important;
+  line-height: 20px !important;
+  letter-spacing: -0.01em;
+}
+.community-page .community-compose-sheet .community-compose-input {
+  font-size: 15px !important;
+  line-height: 21px !important;
+  letter-spacing: -0.01em;
+}
+.community-page .community-quote-text {
+  font-size: 13px !important;
+  line-height: 18px !important;
+}
