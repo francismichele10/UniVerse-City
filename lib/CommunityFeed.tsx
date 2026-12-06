@@ -82,6 +82,34 @@ export function CommunityFeed() {
   const [focusCommentInput, setFocusCommentInput] = useState(false);
   const openComments = (post: CommunityPost, focusInput = false) => { setActivePost(post); setFocusCommentInput(focusInput); };
 
+  // Give the conversation its own browser-history entry so Android/iOS back
+  // closes the conversation first instead of leaving the Community page.
+  const conversationHistoryRef = useRef(false);
+  useEffect(() => {
+    if (!activePost) return;
+    window.history.pushState({ ...(window.history.state || {}), communityConversation: true }, '', '#conversation');
+    conversationHistoryRef.current = true;
+    const handlePopState = () => {
+      conversationHistoryRef.current = false;
+      setActivePost(null);
+      setFocusCommentInput(false);
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [activePost?.id]);
+
+  const closeComments = () => {
+    if (conversationHistoryRef.current && window.history.state?.communityConversation) {
+      window.history.back();
+      return;
+    }
+    conversationHistoryRef.current = false;
+    setActivePost(null);
+    setFocusCommentInput(false);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  };
+
   const loadFirstPage = useCallback(async () => {
     setLoading(true); setError('');
     try {
@@ -372,7 +400,7 @@ export function CommunityFeed() {
               {profiles[post.authorUid]?.username ? <Link href={`/community/u/${profiles[post.authorUid].username}`} aria-label={`Open ${profiles[post.authorUid].displayName} profile`} onClick={event => event.stopPropagation()} className="shrink-0 rounded-full"><Avatar name={profiles[post.authorUid]?.displayName || post.authorName} photoURL={profiles[post.authorUid]?.photoURL || post.authorPhotoURL} size="post"/></Link> : <Avatar name={post.authorName} photoURL={post.authorPhotoURL} size="post"/>}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-1">
-                  <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1">
                     {profiles[post.authorUid]?.username ? <Link href={`/community/u/${profiles[post.authorUid].username}`} onClick={event => event.stopPropagation()} className="min-w-0 max-w-[55%] shrink truncate text-[14px] font-bold text-gray-900 hover:underline">{profiles[post.authorUid]?.displayName || post.authorName}</Link> : <span className="min-w-0 max-w-[55%] shrink truncate text-[14px] font-bold text-gray-900">{post.authorName}</span>}
                     {profiles[post.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={profiles[post.authorUid]?.verificationType}/>}
                     <span className="min-w-0 flex-1 truncate text-[12px] text-gray-500">
@@ -392,17 +420,17 @@ export function CommunityFeed() {
 
                 <p className="mt-2.5 whitespace-pre-wrap break-words text-[14px] leading-6 text-gray-900">{post.text}</p>
                 {post.imageUrl && <img src={post.imageUrl} alt="Post attachment — open discussion" style={{ width: "100%", height: "auto", maxHeight: 420 }} className="mt-3 cursor-pointer rounded-2xl border border-gray-100 object-cover" />}
-                {post.quotePost && <div className="mt-3 rounded-2xl border border-gray-200 p-3"><div className="flex items-center gap-2">{profiles[post.quotePost.authorUid]?.username ? <Link href={`/community/u/${profiles[post.quotePost.authorUid].username}`} onClick={event => event.stopPropagation()} className="text-xs font-semibold text-gray-700 hover:underline">{profiles[post.quotePost.authorUid]?.displayName || post.quotePost.authorName}</Link> : <p className="text-xs font-semibold text-gray-700">{post.quotePost.authorName}</p>}{profiles[post.quotePost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5" type={profiles[post.quotePost.authorUid]?.verificationType}/>}</div><p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{post.quotePost.text}</p></div>}
+                {post.quotePost && <div className="mt-3 rounded-2xl border border-gray-200 p-3"><div className="flex items-center gap-2">{profiles[post.quotePost.authorUid]?.username ? <Link href={`/community/u/${profiles[post.quotePost.authorUid].username}`} onClick={event => event.stopPropagation()} className="text-xs font-semibold text-gray-700 hover:underline">{profiles[post.quotePost.authorUid]?.displayName || post.quotePost.authorName}</Link> : <p className="text-xs font-semibold text-gray-700">{post.quotePost.authorName}</p>}{profiles[post.quotePost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={profiles[post.quotePost.authorUid]?.verificationType}/>}<span className="truncate text-[11px] text-gray-500">@{profiles[post.quotePost.authorUid]?.username || post.quotePost.authorUid.slice(0,8)}</span></div><p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{post.quotePost.text}</p></div>}
                 {Boolean(post.editedAt) && <span className="mt-0.5 inline-block text-[11px] text-gray-500">Edited</span>}
 
                 <div onClick={event => event.stopPropagation()} className="mt-7 flex items-center justify-between px-1 pr-2 pt-1 text-gray-500 sm:mt-8">
-                  <button type="button" onClick={event => { openComments(post, true); event.currentTarget.blur(); }} aria-label="View comments and write a comment" className="inline-flex min-h-8 items-center gap-2 rounded-full px-1.5 text-gray-500 hover:text-[#1D9BF0]"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.7-3.1A8 8 0 1 1 20 11.5Z" strokeLinecap="round" strokeLinejoin="round"/></svg><span className="text-[12px]">{commentCounts[post.id] || 0}</span></button>
-                  <button type="button" onClick={() => { setQuotedPost(post); setText(''); setImageUrl(''); setImageKey(''); setImagePreview(''); setComposerOpen(true); }} aria-label="Quote post" className="inline-flex min-h-8 items-center gap-2 rounded-full px-1.5 text-gray-500 hover:text-[#9a6a36]"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M7 7h10M7 12h6M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-7l-5 3v-3H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></svg><span className="text-[12px]">Quote</span></button>
+                  <button type="button" onClick={event => { openComments(post, true); event.currentTarget.blur(); }} aria-label="View comments and write a comment" className="inline-flex min-h-8 items-center gap-2 rounded-full px-1.5 text-gray-500 hover:text-[#1D9BF0]"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M17 2l4 4-4 4M21 6H9a6 6 0 0 0-6 6v1M7 22l-4-4 4-4M3 18h12a6 6 0 0 0 6-6v-1"/></svg><span className="text-[12px]">{commentCounts[post.id] || 0}</span></button>
+                  <button type="button" onClick={() => { setQuotedPost(post); setText(''); setImageUrl(''); setImageKey(''); setImagePreview(''); setComposerOpen(true); }} aria-label="Quote post" className="inline-flex min-h-8 items-center gap-2 rounded-full px-1.5 text-gray-500 hover:text-[#9a6a36]"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.7-3.1A8 8 0 1 1 20 11.5Z"/></svg><span className="text-[12px]">Quote</span></button>
                   <button type="button" onClick={() => void handleLike(post.id)} aria-pressed={likedIds.includes(post.id)} disabled={pendingLikeIds.includes(post.id)} aria-label={likedIds.includes(post.id) ? 'Unlike post' : 'Like post'} style={{ WebkitTapHighlightColor: 'transparent' }} className={`inline-flex min-h-8 items-center gap-2 rounded-full px-1.5 ${likedIds.includes(post.id) ? 'text-[#F91880]' : 'text-gray-500 hover:text-[#F91880]'}`}><svg viewBox="0 0 24 24" className="h-4 w-4" fill={likedIds.includes(post.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7"><path d="M20.8 8.8c0 5.1-8.8 11-8.8 11s-8.8-5.9-8.8-11A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.6Z" strokeLinecap="round" strokeLinejoin="round"/></svg><span className="text-[12px]">{likeCounts[post.id] || 0}</span></button>
                   <button type="button" onClick={() => void handleShare(post)} aria-label="Share post" className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-full px-1.5 text-gray-500 hover:text-[#1D9BF0]"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6"/></svg></button>
                 </div>
                 {user?.uid === post.authorUid && deletingId === post.id && <p className="mt-1 text-[11px] text-gray-500">Deleting post…</p>}
-                {activePost?.id === post.id && <CommentDrawer post={post} user={user} ownProfile={ownProfile} focusInput={focusCommentInput} onClose={() => { setActivePost(null); setFocusCommentInput(false); if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }} onSignIn={handleSignIn} onCommentAdded={() => setCommentCounts(current => ({ ...current, [post.id]: (current[post.id] || 0) + 1 }))}/>}
+                {activePost?.id === post.id && <CommentDrawer post={post} user={user} ownProfile={ownProfile} focusInput={focusCommentInput} onClose={closeComments} onSignIn={handleSignIn} onCommentAdded={() => setCommentCounts(current => ({ ...current, [post.id]: (current[post.id] || 0) + 1 }))}/>}
               </div>
             </article>)}
           </div>}
@@ -414,7 +442,7 @@ export function CommunityFeed() {
         </footer>
       </main>
 
-      {authChecked && <button type="button" onClick={() => {
+      {authChecked && !activePost && <button type="button" onClick={() => {
         if (!user) { void handleSignIn(); return; }
         if (!ownProfile) return;
         setEditingPost(null); setText(''); setComposerOpen(true);
@@ -434,7 +462,7 @@ export function CommunityFeed() {
           <div className="min-w-0 flex-1">
             <textarea autoFocus value={text} onChange={event => setText(event.target.value.slice(0, COMMUNITY_POST_MAX_LENGTH))} onInput={event => { event.currentTarget.style.height = "auto"; event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`; }} maxLength={COMMUNITY_POST_MAX_LENGTH} placeholder="What's happening?" className="min-h-[180px] w-full resize-none border-0 bg-transparent p-0 text-[17px] leading-6 text-[#0f1419] outline-none placeholder:text-[#536471]" />
             {imagePreview && <div className="relative mt-3"><img src={imagePreview} alt="Selected upload preview" className="max-h-[360px] w-full rounded-2xl object-cover" /><button type="button" onClick={() => void removeSelectedImage()} aria-label="Remove image" className="absolute right-2 top-2 rounded-full bg-black/70 px-3 py-1 text-sm text-white">×</button>{uploadingImage && <p className="mt-1 text-xs text-[#536471]">Uploading image…</p>}</div>}
-            {quotedPost && <div className="mt-3 overflow-hidden rounded-2xl border border-[#cfd9de] p-3"><div className="flex items-center justify-between"><span className="text-sm font-bold">{quotedPost.authorName}</span><button type="button" onClick={() => setQuotedPost(null)} className="text-xs text-[#536471]">Remove</button></div><p className="mt-1 line-clamp-4 whitespace-pre-wrap text-sm text-[#536471]">{quotedPost.text}</p></div>}
+            {quotedPost && <div className="mt-3 overflow-hidden rounded-2xl border border-[#cfd9de] p-3"><div className="flex items-center justify-between"><span className="flex min-w-0 items-center gap-1 text-sm font-bold">{profiles[quotedPost.authorUid]?.displayName || quotedPost.authorName}{profiles[quotedPost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={profiles[quotedPost.authorUid]?.verificationType}/>}<span className="truncate text-[11px] font-normal text-[#536471]">@{profiles[quotedPost.authorUid]?.username || quotedPost.authorUid.slice(0,8)}</span></span><button type="button" onClick={() => setQuotedPost(null)} className="text-xs text-[#536471]">Remove</button></div><p className="mt-1 line-clamp-4 whitespace-pre-wrap text-sm text-[#536471]">{quotedPost.text}</p></div>}
           </div>
         </div>
         <div style={{ marginBottom: keyboardInset ? `${keyboardInset}px` : undefined }} className="sticky bottom-0 flex shrink-0 items-center justify-between border-t border-[#eff3f4] bg-white px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
@@ -551,7 +579,7 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
           {profile?.username ? <Link href={`/community/u/${profile.username}`} className="block rounded-full"><Avatar name={profile.displayName || comment.authorName} photoURL={profile.photoURL || comment.authorPhotoURL} size="small"/></Link> : <Avatar name={comment.authorName} photoURL={comment.authorPhotoURL} size="small"/>}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px]">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-[13px]">
             <span className="max-w-[65%] truncate font-bold text-[#0f1419]">{profile?.displayName || comment.authorName}</span>
             {profile?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={profile.verificationType}/>}
             <span className="min-w-0 truncate text-[#536471]">@{profile?.username || comment.authorUid.slice(0,8)}</span>
@@ -585,13 +613,13 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
           <div className="flex items-start gap-3">
             <Avatar name={post.authorName} photoURL={post.authorPhotoURL} size="post"/>
             <div className="min-w-0 flex-1">
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
                 <span className="truncate text-[15px] font-bold text-[#0f1419]">{post.authorName}</span>
                 {commentProfiles[post.authorUid]?.verified && <VerificationBadge className="h-4 w-4 shrink-0" type={commentProfiles[post.authorUid]?.verificationType}/>}
                 <span className="truncate text-[13px] text-[#536471]">@{commentProfiles[post.authorUid]?.username || post.authorUid.slice(0,8)} · {formatXTime(post.createdAt)}</span>
               </div>
               <p className="mt-3 whitespace-pre-wrap break-words text-[16px] leading-[1.55] text-[#0f1419]">{post.text}</p>
-              {post.quotePost && <div className="mt-3 rounded-2xl border border-[#cfd9de] p-3"><p className="text-sm font-semibold text-[#0f1419]">{post.quotePost.authorName}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-[#536471]">{post.quotePost.text}</p></div>}
+              {post.quotePost && <div className="mt-3 rounded-2xl border border-[#cfd9de] p-3"><div className="flex flex-wrap items-center gap-1 text-sm font-semibold text-[#0f1419]">{commentProfiles[post.quotePost.authorUid]?.displayName || post.quotePost.authorName}{commentProfiles[post.quotePost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={commentProfiles[post.quotePost.authorUid]?.verificationType}/>}<span className="text-xs font-normal text-[#536471]">@{commentProfiles[post.quotePost.authorUid]?.username || post.quotePost.authorUid.slice(0,8)}</span></div><p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-[#536471]">{post.quotePost.text}</p></div>}
               {post.imageUrl && <img src={post.imageUrl} alt="Post attachment" className="mt-4 max-h-[520px] w-full rounded-2xl border border-[#eff3f4] object-cover"/>}
             </div>
           </div>
