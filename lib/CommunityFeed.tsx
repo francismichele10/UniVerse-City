@@ -402,7 +402,7 @@ export function CommunityFeed() {
                   <button type="button" onClick={() => void handleShare(post)} aria-label="Share post" className="inline-flex items-center text-gray-500 hover:text-[#1D9BF0]"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6"/></svg></button>
                 </div>
                 {user?.uid === post.authorUid && deletingId === post.id && <p className="mt-1 text-[11px] text-gray-500">Deleting post…</p>}
-                {activePost?.id === post.id && <CommentDrawer post={post} profile={profiles[post.authorUid]} user={user} ownProfile={ownProfile} focusInput={focusCommentInput} onClose={() => { setActivePost(null); setFocusCommentInput(false); if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }} onSignIn={handleSignIn} onCommentAdded={() => setCommentCounts(current => ({ ...current, [post.id]: (current[post.id] || 0) + 1 }))}/>}
+                {activePost?.id === post.id && <CommentDrawer post={post} user={user} ownProfile={ownProfile} focusInput={focusCommentInput} onClose={() => { setActivePost(null); setFocusCommentInput(false); if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }} onSignIn={handleSignIn} onCommentAdded={() => setCommentCounts(current => ({ ...current, [post.id]: (current[post.id] || 0) + 1 }))}/>}
               </div>
             </article>)}
           </div>}
@@ -457,8 +457,8 @@ export function CommunityFeed() {
   );
 }
 
-function CommentDrawer({ post, profile, user, ownProfile, focusInput, onClose, onSignIn, onCommentAdded }: {
-  post: CommunityPost; profile?: CommunityProfile; user: User | null; ownProfile: CommunityProfile | null; focusInput: boolean;
+function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, onCommentAdded }: {
+  post: CommunityPost; user: User | null; ownProfile: CommunityProfile | null; focusInput: boolean;
   onClose: () => void; onSignIn: () => Promise<void>; onCommentAdded: () => void;
 }) {
   const [comments, setComments] = useState<CommunityComment[]>([]);
