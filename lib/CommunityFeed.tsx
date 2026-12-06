@@ -420,7 +420,7 @@ export function CommunityFeed() {
 
                 <p className="mt-2.5 whitespace-pre-wrap break-words text-[14px] leading-6 text-gray-900">{post.text}</p>
                 {post.imageUrl && <img src={post.imageUrl} alt="Post attachment — open discussion" style={{ width: "100%", height: "auto", maxHeight: 420 }} className="mt-3 cursor-pointer rounded-2xl border border-gray-100 object-cover" />}
-                {post.quotePost && <div className="mt-3 rounded-2xl border border-gray-200 p-3"><div className="flex items-center gap-2">{profiles[post.quotePost.authorUid]?.username ? <Link href={`/community/u/${profiles[post.quotePost.authorUid].username}`} onClick={event => event.stopPropagation()} className="text-xs font-semibold text-gray-700 hover:underline">{profiles[post.quotePost.authorUid]?.displayName || post.quotePost.authorName}</Link> : <p className="text-xs font-semibold text-gray-700">{post.quotePost.authorName}</p>}{profiles[post.quotePost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={profiles[post.quotePost.authorUid]?.verificationType}/>}<span className="truncate text-[11px] text-gray-500">@{profiles[post.quotePost.authorUid]?.username || post.quotePost.authorUid.slice(0,8)}</span></div><p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{post.quotePost.text}</p></div>}
+                {post.quotePost && <div className="mt-3 rounded-2xl border border-gray-200 p-3"><div className="flex flex-wrap items-center gap-1">{profiles[post.quotePost.authorUid]?.username ? <Link href={`/community/u/${profiles[post.quotePost.authorUid].username}`} onClick={event => event.stopPropagation()} className="text-xs font-semibold text-gray-700 hover:underline">{profiles[post.quotePost.authorUid]?.displayName || post.quotePost.authorName}</Link> : <p className="text-xs font-semibold text-gray-700">{post.quotePost.authorName}</p>}{profiles[post.quotePost.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={profiles[post.quotePost.authorUid]?.verificationType}/>}<span className="truncate text-[11px] text-gray-500">@{profiles[post.quotePost.authorUid]?.username || post.quotePost.authorUid.slice(0,8)}</span></div><p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{post.quotePost.text}</p></div>}
                 {Boolean(post.editedAt) && <span className="mt-0.5 inline-block text-[11px] text-gray-500">Edited</span>}
 
                 <div onClick={event => event.stopPropagation()} className="mt-7 flex items-center justify-between px-1 pr-2 pt-1 text-gray-500 sm:mt-8">
@@ -507,7 +507,7 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
       const snap = await getDocs(query(collection(db, 'communityPosts', post.id, 'comments'), orderBy('createdAt', 'asc')));
       const rows = snap.docs.map(item => ({ id: item.id, ...item.data() } as CommunityComment));
       setComments(rows);
-      const authorIds = Array.from(new Set(rows.map(item => item.authorUid))).filter(uid => !commentProfiles[uid]);
+      const authorIds = Array.from(new Set([post.authorUid, ...(post.quotePost ? [post.quotePost.authorUid] : []), ...rows.map(item => item.authorUid)])).filter(uid => !commentProfiles[uid]);
       if (authorIds.length) {
         const profiles = await Promise.all(authorIds.map(async uid => [uid, await getCommunityProfile(uid)] as const));
         setCommentProfiles(current => {
