@@ -78,6 +78,7 @@ export function CommunityFeed() {
   const [pendingLikeIds, setPendingLikeIds] = useState<string[]>([]);
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
+  const [quoteCounts, setQuoteCounts] = useState<Record<string, number>>({});
   const [error, setError] = useState('');
   const [profiles, setProfiles] = useState<Record<string, CommunityProfile>>({});
   const [ownProfile, setOwnProfile] = useState<CommunityProfile | null>(null);
@@ -151,20 +152,24 @@ export function CommunityFeed() {
           const [likes, comments] = await Promise.all([
             getDocs(collection(db, 'communityPosts', post.id, 'likes')),
             getDocs(collection(db, 'communityPosts', post.id, 'comments')),
+            getDocs(query(collection(db, 'communityPosts'), where('quotePost.id', '==', post.id))),
           ]);
-          return { id: post.id, likes: likes.size, comments: comments.size };
+          return { id: post.id, likes: likes.size, comments: comments.size, quotes: quotes.size };
         }),
       ]).then(rows => {
         const nextLikes: Record<string, number> = {};
         const nextComments: Record<string, number> = {};
+        const nextQuotes: Record<string, number> = {};
         rows.forEach(row => {
           if (row.status === 'fulfilled') {
             nextLikes[row.value.id] = row.value.likes;
             nextComments[row.value.id] = row.value.comments;
+            nextQuotes[row.value.id] = row.value.quotes;
           } else console.error('Community post counts could not be loaded:', row.reason);
         });
         setLikeCounts(current => ({ ...current, ...nextLikes }));
         setCommentCounts(current => ({ ...current, ...nextComments }));
+        setQuoteCounts(current => ({ ...current, ...nextQuotes }));
       });
 
       const currentUser = userRef.current;
@@ -437,7 +442,7 @@ export function CommunityFeed() {
 
   return (
     <div className="min-h-screen bg-[#fbf6ec]">
-      <header className="sticky top-0 z-40 border-b border-[#e8dfd0] bg-[#fffdf9]/95 shadow-[0_1px_3px_rgba(60,42,20,0.05)] backdrop-blur">
+      <header className="fixed inset-x-0 top-0 z-[80] border-b border-[#e8dfd0] bg-[#fffdf9]/95 shadow-[0_1px_3px_rgba(60,42,20,0.05)] backdrop-blur">
         <div className="mx-auto flex h-14 max-w-3xl items-center px-4 sm:px-6">
           <Link href="/" aria-label="UniVerse-City homepage" className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#76501f] transition hover:bg-[#f3eadb]">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
@@ -448,7 +453,7 @@ export function CommunityFeed() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-4 pb-28 pt-4 sm:px-6 sm:pt-5">
+      <main className="mx-auto max-w-3xl px-4 pb-28 pt-20 sm:px-6 sm:pt-20">
         {notice && <p role="status" className="mb-4 rounded-xl border border-[#d8c7aa] bg-[#f6efdf] px-4 py-3 text-sm text-[#65491f]">{notice}<button type="button" onClick={() => setNotice('')} className="ml-2 font-semibold underline">Dismiss</button></p>}
         {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
@@ -494,7 +499,7 @@ export function CommunityFeed() {
 
                 <div onClick={event => event.stopPropagation()} className="mt-3 flex items-center justify-between px-1 pr-2 pt-0.5 text-gray-500 sm:mt-3">
                   <button type="button" onClick={event => { openComments(post, true); event.currentTarget.blur(); }} aria-label="View comments and write a comment" className="inline-flex min-h-8 items-center gap-2 rounded-full px-1.5 text-gray-500 hover:text-[#1D9BF0]"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.7-3.1A8 8 0 1 1 20 11.5Z"/></svg><span className="text-[12px]">{commentCounts[post.id] || 0}</span></button>
-                  <button type="button" onClick={() => { setQuotedPost(post); setText(''); setImageUrl(''); setImageKey(''); setImagePreview(''); setComposerOpen(true); }} aria-label="Quote post" className="inline-flex min-h-8 items-center gap-2 rounded-full px-1.5 text-gray-500 hover:text-[#9a6a36]"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M17 2l4 4-4 4M21 6H9a6 6 0 0 0-6 6v1M7 22l-4-4 4-4M3 18h12a6 6 0 0 0 6-6v-1"/></svg><span className="text-[12px]">Quote</span></button>
+                  <button type="button" onClick={event => { event.stopPropagation(); setQuotedPost(post); setText(''); setImageUrl(''); setImageKey(''); setImagePreview(''); setComposerOpen(true); }} aria-label="Quote this post" title="Quote this post" className="inline-flex min-h-8 items-center gap-2 rounded-full px-1.5 text-gray-500 transition-colors hover:text-[#9a6a36]"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4M21 6H9a6 6 0 0 0-6 6v1M7 22l-4-4 4-4M3 18h12a6 6 0 0 0 6-6v-1"/></svg><span className="text-[12px]">{quoteCounts[post.id] || 0}</span></button>
                   <button type="button" onClick={event => { void handleLike(post.id); event.currentTarget.blur(); }} aria-pressed={likedIds.includes(post.id)} disabled={pendingLikeIds.includes(post.id)} aria-label={likedIds.includes(post.id) ? 'Unlike post' : 'Like post'} style={{ WebkitTapHighlightColor: 'transparent' }} className={`inline-flex min-h-8 items-center gap-2 rounded-full px-1.5 outline-none focus:outline-none focus-visible:outline-none ${likedIds.includes(post.id) ? 'text-[#F91880]' : 'text-gray-500'}`}><svg viewBox="0 0 24 24" className="h-4 w-4" fill={likedIds.includes(post.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7"><path d="M20.8 8.8c0 5.1-8.8 11-8.8 11s-8.8-5.9-8.8-11A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.6Z" strokeLinecap="round" strokeLinejoin="round"/></svg><span className="text-[12px]">{likeCounts[post.id] || 0}</span></button>
                   <button type="button" onClick={() => void handleShare(post)} aria-label="Share post" className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-full px-1.5 text-gray-500 hover:text-[#1D9BF0]"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6"/></svg></button>
                 </div>
@@ -559,7 +564,7 @@ export function CommunityFeed() {
   );
 }
 
-function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, onCommentAdded }: {
+function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, onOpenQuotedPost, onCommentAdded }: {
   post: CommunityPost; user: User | null; ownProfile: CommunityProfile | null; focusInput: boolean;
   onClose: () => void; onSignIn: () => Promise<void>; onOpenQuotedPost: (id: string) => Promise<void>; onCommentAdded: () => void;
 }) {
