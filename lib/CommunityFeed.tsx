@@ -369,14 +369,14 @@ export function CommunityFeed() {
           : posts.length === 0 ? <div className="rounded-[24px] border border-dashed border-[#d8c7aa] bg-[#fffaf2] px-5 py-14 text-center"><p className="font-serif text-2xl text-[#3e2b19]">It’s quiet in here. For now.</p><p className="mt-2 text-sm leading-6 text-[#81786c]">Be the first to start a conversation with other students.</p></div>
           : <div className="space-y-0">
             {posts.map(post => <article id={`post-${post.id}`} key={post.id} className="flex items-start gap-2.5 border-b border-gray-100 bg-white px-3.5 py-2.5">
-              {profiles[post.authorUid]?.username ? <Link href={`/community/u/${profiles[post.authorUid].username}`} aria-label={`Open ${profiles[post.authorUid].displayName} profile`} className="shrink-0 rounded-full"><Avatar name={profiles[post.authorUid]?.displayName || post.authorName} photoURL={profiles[post.authorUid]?.photoURL || post.authorPhotoURL} size="post"/></Link> : <Avatar name={post.authorName} photoURL={post.authorPhotoURL} size="post"/>}
+              {commentProfiles[post.authorUid]?.username ? <Link href={`/community/u/${commentProfiles[post.authorUid].username}`} aria-label={`Open ${commentProfiles[post.authorUid].displayName} profile`} className="shrink-0 rounded-full"><Avatar name={commentProfiles[post.authorUid]?.displayName || post.authorName} photoURL={commentProfiles[post.authorUid]?.photoURL || post.authorPhotoURL} size="post"/></Link> : <Avatar name={post.authorName} photoURL={post.authorPhotoURL} size="post"/>}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-1">
                   <div className="flex min-w-0 items-center gap-1">
-                    {profiles[post.authorUid]?.username ? <Link href={`/community/u/${profiles[post.authorUid].username}`} className="min-w-0 max-w-[55%] shrink truncate text-[14px] font-bold text-gray-900 hover:underline">{profiles[post.authorUid]?.displayName || post.authorName}</Link> : <span className="min-w-0 max-w-[55%] shrink truncate text-[14px] font-bold text-gray-900">{post.authorName}</span>}
-                    {profiles[post.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={profiles[post.authorUid]?.verificationType}/>}
+                    {commentProfiles[post.authorUid]?.username ? <Link href={`/community/u/${commentProfiles[post.authorUid].username}`} className="min-w-0 max-w-[55%] shrink truncate text-[14px] font-bold text-gray-900 hover:underline">{commentProfiles[post.authorUid]?.displayName || post.authorName}</Link> : <span className="min-w-0 max-w-[55%] shrink truncate text-[14px] font-bold text-gray-900">{post.authorName}</span>}
+                    {commentProfiles[post.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0" type={commentProfiles[post.authorUid]?.verificationType}/>}
                     <span className="min-w-0 flex-1 truncate text-[12px] text-gray-500">
-                      @{profiles[post.authorUid]?.username || post.authorUid.slice(0, 8)} · {formatXTime(post.createdAt)}
+                      @{commentProfiles[post.authorUid]?.username || post.authorUid.slice(0, 8)} · {formatXTime(post.createdAt)}
                     </span>
                   </div>
                   <div className="relative shrink-0">
@@ -567,7 +567,7 @@ function CommentDrawer({ post, user, ownProfile, focusInput, onClose, onSignIn, 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5">
         <div className="flex gap-3 border-b border-[#edf0f2] py-4">
           <Avatar name={post.authorName} photoURL={post.authorPhotoURL}/>
-          <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-2"><span className="text-sm font-bold text-[#17212b]">{profiles[post.authorUid]?.displayName || post.authorName}</span>{profiles[post.authorUid]?.verified && <VerificationBadge className="inline-block h-4 w-4" type={profiles[post.authorUid]?.verificationType}/>}<span className="text-[11px] text-[#82909c]">@{profiles[post.authorUid]?.username || post.authorUid.slice(0,8)} · {formatRelativeTime(post.createdAt)}</span></div><p className="mt-1 whitespace-pre-wrap break-words text-[14px] leading-[1.55] text-[#344250]">{post.text}</p>{post.imageUrl && <img src={post.imageUrl} alt="Post attachment" className="mt-3 max-h-64 w-full rounded-xl border border-[#edf0f2] object-cover"/>}</div>
+          <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-2"><span className="text-sm font-bold text-[#17212b]">{commentProfiles[post.authorUid]?.displayName || post.authorName}</span>{commentProfiles[post.authorUid]?.verified && <VerificationBadge className="inline-block h-4 w-4" type={commentProfiles[post.authorUid]?.verificationType}/>}<span className="text-[11px] text-[#82909c]">@{commentProfiles[post.authorUid]?.username || post.authorUid.slice(0,8)} · {formatRelativeTime(post.createdAt)}</span></div><p className="mt-1 whitespace-pre-wrap break-words text-[14px] leading-[1.55] text-[#344250]">{post.text}</p>{post.imageUrl && <img src={post.imageUrl} alt="Post attachment" className="mt-3 max-h-64 w-full rounded-xl border border-[#edf0f2] object-cover"/>}</div>
         </div>
         {loading ? <p className="py-8 text-center text-sm text-muted">Loading comments…</p>
           : roots.length ? <div className="divide-y divide-[#f0ece4]">{roots.map(comment => renderComment(comment))}</div>
