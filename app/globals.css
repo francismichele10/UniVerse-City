@@ -875,3 +875,22 @@ main {
     padding: 10px 14px !important;
   }
 }
+
+
+/* X-style compose sheet overrides */
+.community-page .community-compose-sheet {
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  box-shadow: none !important;
+}
+.community-page .community-compose-sheet textarea {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.community-page .community-compose-sheet button {
+  border-radius: 9999px;
+}
