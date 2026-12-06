@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import {
   DeleteObjectsCommand,
   ListObjectsV2Command,
@@ -136,7 +137,7 @@ export async function GET(request: Request) {
   const authorization = request.headers.get('authorization') || '';
   const supplied = authorization.replace(/^Bearer\s+/i, '');
   if (!secret || supplied.length !== secret.length
-    || !crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(secret))) {
+    || !timingSafeEqual(Buffer.from(supplied), Buffer.from(secret))) {
     return json({ error: 'Unauthorized.' }, 401);
   }
 
