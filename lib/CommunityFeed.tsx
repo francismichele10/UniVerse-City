@@ -92,14 +92,14 @@ export function CommunityFeed() {
       // Post retrieval is the critical path. Counts and personal like state are
       // supplementary, so a denied/missing subcollection must not hide the feed.
       const countResults = await Promise.allSettled(result.posts.map(async post => {
-        const [likes, comments] = await Promise.all([
+        const [likes, comments, reposts] = await Promise.all([
           getDocs(collection(db, 'communityPosts', post.id, 'likes')),
           getDocs(collection(db, 'communityPosts', post.id, 'comments')),
+          getDocs(collection(db, 'communityPosts', post.id, 'reposts')),
         ]);
-        const reposts = await getDocs(collection(db, 'communityPosts', post.id, 'reposts'));
         const mine = user ? reposts.docs.some(item => item.id === user.uid) : false;
         const latest = reposts.docs[0]?.data()?.displayName as string | undefined;
-        return [post.id, likes.size, comments.size, reposts.size, mine, latest || 'A student'] as const;
+        return [post.id, likes.size, comments.size, reposts.size, mine, reposts.size ? (latest || 'A student') : ''] as const;
       }));
       const nextLikes: Record<string, number> = {};
       const nextComments: Record<string, number> = {};
@@ -310,14 +310,20 @@ export function CommunityFeed() {
       const result = await getCommunityPosts(cursor);
       setPosts(current => [...current, ...result.posts]); setCursor(result.cursor); setHasMore(result.hasMore);
       const counts = await Promise.all(result.posts.map(async post => {
-        const [likes, comments] = await Promise.all([
+        const [likes, comments, reposts] = await Promise.all([
           getDocs(collection(db, 'communityPosts', post.id, 'likes')),
           getDocs(collection(db, 'communityPosts', post.id, 'comments')),
+          getDocs(collection(db, 'communityPosts', post.id, 'reposts')),
         ]);
-        return [post.id, likes.size, comments.docs.filter(item => !item.data().parentId).length] as const;
+        const mine = user ? reposts.docs.some(item => item.id === user.uid) : false;
+        const latest = reposts.docs[0]?.data()?.displayName as string | undefined;
+        return [post.id, likes.size, comments.docs.filter(item => !item.data().parentId).length, reposts.size, mine, reposts.size ? (latest || 'A student') : ''] as const;
       }));
       setLikeCounts(current => ({ ...current, ...Object.fromEntries(counts.map(([id, likes]) => [id, likes])) }));
       setCommentCounts(current => ({ ...current, ...Object.fromEntries(counts.map(([id, , comments]) => [id, comments])) }));
+      setRepostCounts(current => ({ ...current, ...Object.fromEntries(counts.map(([id, , , reposts]) => [id, reposts])) }));
+      setRepostedIds(current => [...new Set([...current, ...counts.filter(([, , , , mine]) => mine).map(([id]) => id)])]);
+      setRepostLabels(current => ({ ...current, ...Object.fromEntries(counts.filter(([, , , , mine, label]) => label || mine).map(([id, , , , mine, label]) => [id, mine ? 'You' : label])) }));
     } catch { setError('Couldn’t load more posts. Please try again.'); }
     finally { setLoadingMore(false); }
   }
