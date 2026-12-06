@@ -14,6 +14,7 @@ type Profile = {
   photoURL: string | null;
   photoKey?: string | null;
   verified: boolean;
+  verificationType?: 'verified' | 'founder' | 'official' | null;
   bio?: string;
 };
 
@@ -164,7 +165,7 @@ export function CommunityProfileView({ initialProfile }: { initialProfile: Profi
           <div className="mt-4">
             <h1 className="flex flex-wrap items-center gap-2 text-[25px] font-extrabold tracking-[-.04em] text-[#17212b] sm:text-[30px]">
               {profile.displayName}
-              {profile.verified && <VerificationBadge className="h-5 w-5" />}
+              {profile.verified && <VerificationBadge className="h-5 w-5" type={profile.verificationType} />}
             </h1>
             <p className="mt-1 text-sm text-[#687684]">@{profile.username}</p>
             {profile.bio ? <p className="mt-4 max-w-xl whitespace-pre-wrap break-words text-sm leading-6 text-[#526170]">{profile.bio}</p> : isOwner ? <p className="mt-4 text-sm text-[#82909c]">Add a short bio to tell the community about yourself.</p> : null}
@@ -172,7 +173,7 @@ export function CommunityProfileView({ initialProfile }: { initialProfile: Profi
 
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#edf0f3] pt-4 text-xs text-[#687684]">
             <span className="inline-flex items-center gap-2"><span className="text-[#1D9BF0]">✦</span> UniVerse-City Community member</span>
-            {profile.verified && <span className="inline-flex items-center gap-1.5 text-[#1D9BF0]"><VerificationBadge className="h-3.5 w-3.5" /> Verified profile</span>}
+            {profile.verified && <span className="inline-flex items-center gap-1.5 text-[#687684]"><VerificationBadge className="h-3.5 w-3.5" type={profile.verificationType} /> Verified profile</span>}
           </div>
         </div>
       </section>
