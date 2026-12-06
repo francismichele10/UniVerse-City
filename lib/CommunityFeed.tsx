@@ -374,7 +374,7 @@ export function CommunityFeed() {
 
                 {repostLabels[post.id] && <div className="mb-1 flex items-center gap-2 text-[12px] font-medium text-gray-500"><span className="text-[#00BA7C]">↻</span><span>{repostLabels[post.id] === 'You' ? 'You reposted' : `${repostLabels[post.id]} reposted`}</span></div>}
                 <p className="mt-0.5 whitespace-pre-wrap break-words text-[14px] leading-[19px] text-gray-900">{post.text}</p>
-                {post.imageUrl && <img src={post.imageUrl} alt="Post attachment" className="mt-3 max-h-[420px] w-full rounded-2xl border border-gray-100 object-cover" />}
+                {post.imageUrl && <img src={post.imageUrl} alt="Post attachment" style={{ width: "100%", height: "auto", maxHeight: 420 }} className="mt-3 rounded-2xl border border-gray-100 object-cover" />}
                 {post.quotePost && <div className="mt-3 rounded-2xl border border-gray-200 p-3"><p className="text-xs font-semibold text-gray-700">{post.quotePost.authorName}</p><p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{post.quotePost.text}</p></div>}
                 {Boolean(post.editedAt) && <span className="mt-0.5 inline-block text-[11px] text-gray-500">Edited</span>}
 
@@ -405,7 +405,7 @@ export function CommunityFeed() {
         <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
       </button>}
 
-      {composerOpen && <div className="fixed inset-0 z-[90] flex h-[100dvh] flex-col bg-white text-[#0f1419]" role="dialog" aria-modal="true" aria-labelledby="compose-title">
+      {composerOpen && <div className="community-compose-sheet fixed inset-0 z-[90] flex h-[100dvh] flex-col bg-white text-[#0f1419]" role="dialog" aria-modal="true" aria-labelledby="compose-title">
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#eff3f4] px-4">
           <button type="button" onClick={() => { setComposerOpen(false); setEditingPost(null); setText(''); setImageUrl(''); setImagePreview(''); setQuotedPost(null); }} className="text-[15px] text-[#0f1419]">Cancel</button>
           <h2 id="compose-title" className="sr-only">{editingPost ? 'Edit post' : 'Create post'}</h2>
@@ -414,7 +414,7 @@ export function CommunityFeed() {
         <div className="flex min-h-0 flex-1 gap-3 overflow-y-auto px-4 py-4">
           <Avatar name={ownProfile?.displayName || 'You'} photoURL={ownProfile?.photoURL} size="post" />
           <div className="min-w-0 flex-1">
-            <textarea autoFocus value={text} onChange={event => setText(event.target.value.slice(0, COMMUNITY_POST_MAX_LENGTH))} maxLength={COMMUNITY_POST_MAX_LENGTH} placeholder="What's happening?" className="min-h-[180px] w-full resize-none border-0 bg-transparent p-0 text-[17px] leading-6 text-[#0f1419] outline-none placeholder:text-[#536471]" />
+            <textarea autoFocus value={text} onChange={event => setText(event.target.value.slice(0, COMMUNITY_POST_MAX_LENGTH))} onInput={event => { event.currentTarget.style.height = "auto"; event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`; }} maxLength={COMMUNITY_POST_MAX_LENGTH} placeholder="What's happening?" className="min-h-[180px] w-full resize-none border-0 bg-transparent p-0 text-[17px] leading-6 text-[#0f1419] outline-none placeholder:text-[#536471]" />
             {imagePreview && <div className="relative mt-3"><img src={imagePreview} alt="Selected upload preview" className="max-h-[360px] w-full rounded-2xl object-cover" /><button type="button" onClick={() => { setImagePreview(''); setImageUrl(''); }} aria-label="Remove image" className="absolute right-2 top-2 rounded-full bg-black/70 px-3 py-1 text-sm text-white">×</button>{uploadingImage && <p className="mt-1 text-xs text-[#536471]">Uploading image…</p>}</div>}
             {quotedPost && <div className="mt-3 overflow-hidden rounded-2xl border border-[#cfd9de] p-3"><div className="flex items-center justify-between"><span className="text-sm font-bold">{quotedPost.authorName}</span><button type="button" onClick={() => setQuotedPost(null)} className="text-xs text-[#536471]">Remove</button></div><p className="mt-1 line-clamp-4 whitespace-pre-wrap text-sm text-[#536471]">{quotedPost.text}</p></div>}
           </div>
