@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
-import Link from 'next/link';
 import {
   addDoc, collection, deleteDoc, doc, getDoc, getDocs, orderBy, query,
   serverTimestamp, setDoc, updateDoc, where,
@@ -32,14 +31,6 @@ function Avatar({ name, photoURL, size = 'normal' }: { name: string; photoURL?: 
   return photoURL
     ? <img src={photoURL} alt="" className={`${sizeClass} shrink-0 rounded-full object-cover`} />
     : <div className={`${sizeClass} flex shrink-0 items-center justify-center rounded-full bg-[#eee8dc] text-xs font-semibold text-[#76562f]`}>{initials(name)}</div>;
-}
-
-function QuillIcon() {
-  return <svg viewBox="0 0 48 48" aria-hidden="true" className="h-7 w-7" fill="none">
-    <path d="M39.5 6.5C26 7 14 13.2 11.2 24.3c-1.2 4.7.7 8.8 4.5 10.2 5.2 1.9 10.4-2.3 12.8-7.1C32.2 20.1 35.2 12.4 39.5 6.5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/>
-    <path d="M8 41c8.3-12.2 17.1-21.1 29.5-33.5M17 31l-5.5-1.5M23 24l-1-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-    <path d="m8 41 8-3-5-5-3 8Z" fill="currentColor"/>
-  </svg>;
 }
 
 export function CommunityFeed() {
