@@ -118,8 +118,7 @@ export function CommunityGate() {
      window.scrollTo(0,scrollY);
    };
  },[blocked]);
- if(!checked||!restrictionChecked)return <div className="mx-auto max-w-3xl px-5 py-8 text-sm text-muted">Checking your Community access…</div>;
- if(user&&!profile)return <div className="mx-auto max-w-3xl px-5 py-8"><CommunityProfileSetup uid={user.uid} displayName={user.displayName||''} photoURL={user.photoURL} onComplete={()=>void refresh()}/></div>;
+ if(user&&checked&&!profile)return <div className="mx-auto max-w-3xl px-5 py-8"><CommunityProfileSetup uid={user.uid} displayName={user.displayName||''} photoURL={user.photoURL} onComplete={()=>void refresh()}/></div>;
  return <>
    <div className={blocked?'pointer-events-none select-none blur-[5px] opacity-50':''} aria-hidden={blocked}>
      <CommunityFeed/>
