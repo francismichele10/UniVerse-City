@@ -14,6 +14,7 @@ type Profile = {
   photoURL: string | null;
   photoKey?: string | null;
   verified: boolean;
+  bio?: string;
 };
 
 function initials(name: string) {
@@ -35,6 +36,7 @@ export function CommunityProfileView({ initialProfile }: { initialProfile: Profi
   const [authChecked, setAuthChecked] = useState(false);
   const [editing, setEditing] = useState(false);
   const [displayName, setDisplayName] = useState(initialProfile.displayName);
+  const [bio, setBio] = useState(initialProfile.bio || '');
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [preview, setPreview] = useState('');
   const [saving, setSaving] = useState(false);
@@ -71,6 +73,7 @@ export function CommunityProfileView({ initialProfile }: { initialProfile: Profi
   function closeEditor() {
     setEditing(false);
     setDisplayName(profile.displayName);
+    setBio(profile.bio || '');
     setImageFile(null);
     setPreview('');
     setError('');
@@ -79,6 +82,8 @@ export function CommunityProfileView({ initialProfile }: { initialProfile: Profi
   async function saveProfile() {
     if (!user || !isOwner || saving) return;
     const nextName = displayName.trim();
+    const nextBio = bio.trim();
+    if (nextBio.length > 160) { setError('Your bio must be 160 characters or fewer.'); return; }
     if (nextName.length < 2 || nextName.length > 60) {
       setError('Your display name must be between 2 and 60 characters.');
       return;
@@ -102,11 +107,13 @@ export function CommunityProfileView({ initialProfile }: { initialProfile: Profi
       const nextProfile = {
         ...profile,
         displayName: nextName,
+        bio: nextBio,
         photoURL: uploaded?.url || profile.photoURL,
         photoKey: uploaded?.key || profile.photoKey || null,
       };
       await updateDoc(doc(db, 'communityProfiles', profile.uid), {
         displayName: nextName,
+        bio: nextBio,
         ...(uploaded ? { photoURL: uploaded.url, photoKey: uploaded.key } : {}),
         updatedAt: serverTimestamp(),
       });
@@ -146,14 +153,8 @@ export function CommunityProfileView({ initialProfile }: { initialProfile: Profi
       </div>
 
       <section className="overflow-hidden border-b border-[#e7ebef] bg-white sm:rounded-b-2xl sm:border-x sm:border-b">
-        <div className="relative h-36 overflow-hidden bg-[linear-gradient(115deg,#142d42_0%,#1d5274_52%,#1D9BF0_100%)] sm:h-48">
-          <div className="absolute -right-8 -top-20 h-64 w-64 rounded-full border border-white/15" />
-          <div className="absolute right-20 top-12 h-40 w-40 rounded-full border border-white/10" />
-          <div className="absolute bottom-5 left-6 text-[9px] font-bold uppercase tracking-[.28em] text-white/70">UniVerse-City · Community</div>
-        </div>
-
-        <div className="px-5 pb-7 sm:px-9">
-          <div className="-mt-12 flex flex-wrap items-end justify-between gap-4 sm:-mt-14">
+        <div className="px-5 pb-7 pt-7 sm:px-9 sm:pt-9">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-[5px] border-white bg-[#e9eff4] text-2xl font-bold text-[#31516a] shadow-sm sm:h-32 sm:w-32">
               {shownPhoto ? <img src={shownPhoto} alt={profile.displayName} className="h-full w-full object-cover" /> : initials(profile.displayName)}
             </div>
@@ -166,7 +167,7 @@ export function CommunityProfileView({ initialProfile }: { initialProfile: Profi
               {profile.verified && <VerificationBadge className="h-5 w-5" />}
             </h1>
             <p className="mt-1 text-sm text-[#687684]">@{profile.username}</p>
-            <p className="mt-4 max-w-xl text-sm leading-6 text-[#526170]">A member of the UniVerse-City student community. Sharing ideas, perspectives and conversations with fellow students.</p>
+            {profile.bio ? <p className="mt-4 max-w-xl whitespace-pre-wrap break-words text-sm leading-6 text-[#526170]">{profile.bio}</p> : isOwner ? <p className="mt-4 text-sm text-[#82909c]">Add a short bio to tell the community about yourself.</p> : null}
           </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#edf0f3] pt-4 text-xs text-[#687684]">
@@ -192,12 +193,13 @@ export function CommunityProfileView({ initialProfile }: { initialProfile: Profi
               <div><label className="inline-flex cursor-pointer rounded-full border border-[#cfd9de] px-4 py-2 text-sm font-bold text-[#17212b] hover:bg-[#f5f8fa]">Change picture<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={event => { chooseImage(event.target.files?.[0]); event.currentTarget.value = ''; }} /></label><p className="mt-2 text-[11px] text-[#82909c]">JPG, PNG or WebP · up to 5 MB</p></div>
             </div>
             <label className="block text-xs font-bold text-[#526170]">Display name<input value={displayName} maxLength={60} onChange={event => setDisplayName(event.target.value)} className="mt-2 w-full rounded-xl border border-[#dbe2e7] px-4 py-3 text-sm font-normal text-[#17212b] outline-none focus:border-[#1D9BF0] focus:ring-2 focus:ring-[#1D9BF0]/10" /></label>
+            <label className="block text-xs font-bold text-[#526170]">Bio <textarea value={bio} maxLength={160} rows={3} onChange={event => setBio(event.target.value)} placeholder="Tell the community a little about yourself…" className="mt-2 w-full resize-none rounded-xl border border-[#dbe2e7] px-4 py-3 text-sm font-normal text-[#17212b] outline-none focus:border-[#9a6a36] focus:ring-2 focus:ring-[#9a6a36]/10" /><span className="mt-1 block text-right text-[11px] font-normal text-[#82909c]">{bio.length}/160</span></label>
             <div className="rounded-xl bg-[#f5f8fa] px-4 py-3"><p className="text-[11px] font-bold uppercase tracking-wider text-[#82909c]">Username</p><p className="mt-1 text-sm font-semibold text-[#526170]">@{profile.username}</p><p className="mt-1 text-[11px] text-[#82909c]">Your username is fixed for now.</p></div>
             {error && <p role="alert" className="rounded-xl bg-[#fff1f0] px-4 py-3 text-sm text-[#b42318]">{error}</p>}
           </div>
           <footer className="flex gap-3 border-t border-[#edf0f3] px-5 py-4 sm:px-7">
             <button type="button" onClick={closeEditor} disabled={saving} className="flex-1 rounded-full border border-[#cfd9de] px-4 py-3 text-sm font-bold text-[#526170]">Cancel</button>
-            <button type="button" onClick={() => void saveProfile()} disabled={saving || displayName.trim().length < 2} className="flex-1 rounded-full bg-[#1D9BF0] px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save changes'}</button>
+            <button type="button" onClick={() => void saveProfile()} disabled={saving || displayName.trim().length < 2 || bio.trim().length > 160} className="flex-1 rounded-full bg-[#172b3d] px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save changes'}</button>
           </footer>
         </section>
       </div>}
