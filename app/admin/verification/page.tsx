@@ -4,7 +4,7 @@ import { addDoc, collection, doc, getDocs, limit, orderBy, query, serverTimestam
 import { db } from '@/lib/firebase';
 import { auth } from '@/lib/firebaseAuth';
 import { VerificationBadge } from '@/lib/VerificationBadge';
-import { adminUpdateCommunityProfile } from '@/lib/communityProfiles';
+import { adminUpdateCommunityProfile, applyPermanentVerification } from '@/lib/communityProfiles';
 
 type VerificationType = 'verified' | 'founder' | 'official';
 type Profile = { uid: string; displayName: string; username: string; photoURL: string | null; verified: boolean; verificationType?: VerificationType | null };
@@ -27,17 +27,11 @@ export default function VerificationAdminPage() {
   setLoading(true);setError('');
   try {
    const snap=await getDocs(query(collection(db,'communityProfiles'),orderBy('displayName'),limit(200)));
-   const profiles=snap.docs.map(d=>({uid:d.id,...d.data()} as Profile));
-   // Enforce the fixed badge assignments whenever these profiles are loaded.
-   for (const profile of profiles) {
-    const permanent=PERMANENT_BADGES[profile.uid];
-    if (permanent && (profile.verified!==true || profile.verificationType!==permanent.type)) {
-     await updateDoc(doc(db,'communityProfiles',profile.uid),{verified:true,verificationType:permanent.type,updatedAt:serverTimestamp()});
-     profile.verified=true; profile.verificationType=permanent.type;
-    }
-   }
+   // Permanent badges are enforced in the UI by UID. Loading this page must
+   // never attempt surprise writes that can fail under Firestore rules.
+   const profiles=snap.docs.map(d=>applyPermanentVerification({uid:d.id,...d.data()} as Profile) as Profile);
    setItems(profiles);
-  } catch(e) { setError(e instanceof Error?e.message:'Could not load profiles or enforce permanent badges.'); }
+  } catch(e) { setError(e instanceof Error?e.message:'Could not load student profiles.'); }
   finally { setLoading(false); }
  },[]);
  useEffect(()=>{void load();},[load]);
