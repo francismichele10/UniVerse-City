@@ -44,11 +44,25 @@ export default function VerificationAdminPage() {
  async function toggle(profile:Profile){
   if(PERMANENT_BADGES[profile.uid]) return;
   const next=!profile.verified;
+  setError('');
+  // Keep the profile write and audit-log write separate so we can identify
+  // which Firestore permission check is actually failing.
   try {
    await updateDoc(doc(db,'communityProfiles',profile.uid),{verified:next,verificationType:next?'verified':null,updatedAt:serverTimestamp()});
+  } catch(e) {
+   console.error('Verification profile update failed:',e);
+   const detail=e instanceof Error?e.message:'Unknown Firestore error';
+   setError(`The badge was not changed. Firestore denied the communityProfiles update: ${detail}`);
+   return;
+  }
+  setItems(old=>old.map(p=>p.uid===profile.uid?{...p,verified:next,verificationType:next?'verified':null}:p));
+  try {
    await addDoc(collection(db,'moderationLogs'),{actorEmail:auth.currentUser?.email||'',action:next?'verification_granted':'verification_revoked',targetUid:profile.uid,reason:next?'Blue verification badge granted':'Verification badge revoked',createdAt:serverTimestamp()});
-   setItems(old=>old.map(p=>p.uid===profile.uid?{...p,verified:next,verificationType:next?'verified':null}:p));
-  } catch(e) { setError(e instanceof Error?e.message:'Could not update verification.'); }
+  } catch(e) {
+   console.error('Verification moderation log write failed:',e);
+   const detail=e instanceof Error?e.message:'Unknown Firestore error';
+   setError(`The badge was successfully ${next?'granted':'revoked'}, but Firestore denied the moderationLogs history entry: ${detail}`);
+  }
  }
  async function saveProfile(profile:Profile){
   try {
