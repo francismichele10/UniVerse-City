@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
+import Link from 'next/link';
 import {
   addDoc, collection, deleteDoc, doc, getDoc, getDocs, orderBy, query,
   serverTimestamp, setDoc, updateDoc, where,
@@ -60,11 +61,6 @@ export function CommunityFeed() {
   const [imagePreview, setImagePreview] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [quotedPost, setQuotedPost] = useState<CommunityPost | null>(null);
-  const [repostMenuPost, setRepostMenuPost] = useState<CommunityPost | null>(null);
-  const [repostedIds, setRepostedIds] = useState<string[]>([]);
-  const [pendingRepostIds, setPendingRepostIds] = useState<string[]>([]);
-  const [repostCounts, setRepostCounts] = useState<Record<string, number>>({});
-  const [repostLabels, setRepostLabels] = useState<Record<string, string>>({});
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingPost, setEditingPost] = useState<CommunityPost | null>(null);
   const [openPostMenu, setOpenPostMenu] = useState<string | null>(null);
@@ -93,36 +89,22 @@ export function CommunityFeed() {
       // Post retrieval is the critical path. Counts and personal like state are
       // supplementary, so a denied/missing subcollection must not hide the feed.
       const countResults = await Promise.allSettled(result.posts.map(async post => {
-        const [likes, comments, reposts] = await Promise.all([
-          getDocs(collection(db, 'communityPosts', post.id, 'likes')),
-          getDocs(collection(db, 'communityPosts', post.id, 'comments')),
-          getDocs(collection(db, 'communityPosts', post.id, 'reposts')),
-        ]);
-        const mine = user ? reposts.docs.some(item => item.id === user.uid) : false;
-        const latest = reposts.docs[0]?.data()?.displayName as string | undefined;
-        return [post.id, likes.size, comments.size, reposts.size, mine, reposts.size ? (latest || 'A student') : ''] as const;
+        const [likes, comments] = await Promise.all([getDocs(collection(db, 'communityPosts', post.id, 'likes')), getDocs(collection(db, 'communityPosts', post.id, 'comments'))]);
+        return [post.id, likes.size, comments.size] as const;
       }));
       const nextLikes: Record<string, number> = {};
       const nextComments: Record<string, number> = {};
-      const nextReposts: Record<string, number> = {};
-      const nextRepostLabels: Record<string, string> = {};
       countResults.forEach(result => {
         if (result.status === 'fulfilled') {
-          const [id, likes, comments, reposts, mine, latest] = result.value;
+          const [id, likes, comments] = result.value;
           nextLikes[id] = likes;
           nextComments[id] = comments;
-          nextReposts[id] = reposts;
-          if (latest) nextRepostLabels[id] = latest;
-          if (mine) nextRepostLabels[id] = 'You';
         } else {
           console.error('Community post counts could not be loaded:', result.reason);
         }
       });
       setLikeCounts(nextLikes);
       setCommentCounts(nextComments);
-      setRepostCounts(nextReposts);
-      setRepostLabels(nextRepostLabels);
-      setRepostedIds(Object.entries(nextRepostLabels).filter(([, label]) => label === 'You').map(([id]) => id));
 
       if (user) {
         const likedResults = await Promise.allSettled(result.posts.map(async post =>
@@ -214,30 +196,6 @@ export function CommunityFeed() {
         ? 'Your account currently has a Community posting restriction. If you think this is a mistake, contact the UniVerse-City team.'
         : 'Your post couldn’t be published. Please try again.');
     } finally { setPublishing(false); }
-  }
-
-  async function handleRepost(post: CommunityPost) {
-    if (!user) { await handleSignIn(); setRepostMenuPost(null); return; }
-    const postId = post.id;
-    if (pendingRepostIds.includes(postId)) return;
-    const wasReposted = repostedIds.includes(postId);
-    setPendingRepostIds(ids => [...ids, postId]);
-    setRepostedIds(ids => wasReposted ? ids.filter(id => id !== postId) : [...ids, postId]);
-    setRepostCounts(counts => ({ ...counts, [postId]: Math.max(0, (counts[postId] || 0) + (wasReposted ? -1 : 1)) }));
-    setRepostLabels(labels => ({ ...labels, [postId]: wasReposted ? '' : 'You' }));
-    setRepostMenuPost(null);
-    const ref = doc(db, 'communityPosts', postId, 'reposts', user.uid);
-    try {
-      const existing = await getDoc(ref);
-      if (wasReposted && existing.exists()) await deleteDoc(ref);
-      else if (!wasReposted && !existing.exists()) await setDoc(ref, { uid: user.uid, displayName: ownProfile?.displayName || user.displayName || 'A student', username: ownProfile?.username || '', photoURL: ownProfile?.photoURL || user.photoURL || null, createdAt: serverTimestamp() });
-    } catch (err) {
-      setRepostedIds(ids => wasReposted ? [...ids, postId] : ids.filter(id => id !== postId));
-      setRepostCounts(counts => ({ ...counts, [postId]: Math.max(0, (counts[postId] || 0) + (wasReposted ? 1 : -1)) }));
-      setRepostLabels(labels => ({ ...labels, [postId]: wasReposted ? 'You' : '' }));
-      setError('Your repost could not be saved. Please try again.');
-      console.error('Community repost failed:', err);
-    } finally { setPendingRepostIds(ids => ids.filter(id => id !== postId)); }
   }
 
   async function handleImageSelect(file?: File) {
@@ -377,20 +335,11 @@ export function CommunityFeed() {
       const result = await getCommunityPosts(cursor);
       setPosts(current => [...current, ...result.posts]); setCursor(result.cursor); setHasMore(result.hasMore);
       const counts = await Promise.all(result.posts.map(async post => {
-        const [likes, comments, reposts] = await Promise.all([
-          getDocs(collection(db, 'communityPosts', post.id, 'likes')),
-          getDocs(collection(db, 'communityPosts', post.id, 'comments')),
-          getDocs(collection(db, 'communityPosts', post.id, 'reposts')),
-        ]);
-        const mine = user ? reposts.docs.some(item => item.id === user.uid) : false;
-        const latest = reposts.docs[0]?.data()?.displayName as string | undefined;
-        return [post.id, likes.size, comments.docs.filter(item => !item.data().parentId).length, reposts.size, mine, reposts.size ? (latest || 'A student') : ''] as const;
+        const [likes, comments] = await Promise.all([getDocs(collection(db, 'communityPosts', post.id, 'likes')), getDocs(collection(db, 'communityPosts', post.id, 'comments'))]);
+        return [post.id, likes.size, comments.docs.filter(item => !item.data().parentId).length] as const;
       }));
       setLikeCounts(current => ({ ...current, ...Object.fromEntries(counts.map(([id, likes]) => [id, likes])) }));
       setCommentCounts(current => ({ ...current, ...Object.fromEntries(counts.map(([id, , comments]) => [id, comments])) }));
-      setRepostCounts(current => ({ ...current, ...Object.fromEntries(counts.map(([id, , , reposts]) => [id, reposts])) }));
-      setRepostedIds(current => [...new Set([...current, ...counts.filter(([, , , , mine]) => mine).map(([id]) => id)])]);
-      setRepostLabels(current => ({ ...current, ...Object.fromEntries(counts.filter(([, , , , mine, label]) => label || mine).map(([id, , , , mine, label]) => [id, mine ? 'You' : label])) }));
     } catch { setError('Couldn’t load more posts. Please try again.'); }
     finally { setLoadingMore(false); }
   }
@@ -418,11 +367,11 @@ export function CommunityFeed() {
           : posts.length === 0 ? <div className="rounded-[24px] border border-dashed border-[#d8c7aa] bg-[#fffaf2] px-5 py-14 text-center"><p className="font-serif text-2xl text-[#3e2b19]">It’s quiet in here. For now.</p><p className="mt-2 text-sm leading-6 text-[#81786c]">Be the first to start a conversation with other students.</p></div>
           : <div className="space-y-0">
             {posts.map(post => <article id={`post-${post.id}`} key={post.id} className="flex items-start gap-2.5 border-b border-gray-100 bg-white px-3.5 py-2.5">
-              <Avatar name={profiles[post.authorUid]?.displayName || post.authorName} photoURL={profiles[post.authorUid] ? profiles[post.authorUid].photoURL : post.authorPhotoURL} size="post"/>
+              {profiles[post.authorUid]?.username ? <Link href={`/community/u/${profiles[post.authorUid].username}`} aria-label={`Open ${profiles[post.authorUid].displayName} profile`} className="shrink-0 rounded-full"><Avatar name={profiles[post.authorUid]?.displayName || post.authorName} photoURL={profiles[post.authorUid]?.photoURL || post.authorPhotoURL} size="post"/></Link> : <Avatar name={post.authorName} photoURL={post.authorPhotoURL} size="post"/>}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-1">
                   <div className="flex min-w-0 items-center gap-1">
-                    <span className="max-w-[38%] shrink-0 truncate text-[14px] font-bold text-gray-900">{profiles[post.authorUid]?.displayName || post.authorName}</span>
+                    {profiles[post.authorUid]?.username ? <Link href={`/community/u/${profiles[post.authorUid].username}`} className="max-w-[38%] shrink-0 truncate text-[14px] font-bold text-gray-900 hover:underline">{profiles[post.authorUid]?.displayName || post.authorName}</Link> : <span className="max-w-[38%] shrink-0 truncate text-[14px] font-bold text-gray-900">{post.authorName}</span>}
                     {profiles[post.authorUid]?.verified && <VerificationBadge className="h-3.5 w-3.5 shrink-0"/>}
                     <span className="min-w-0 flex-1 truncate text-[13px] text-gray-500">
                       @{profiles[post.authorUid]?.username || post.authorUid.slice(0, 8)} · {formatXTime(post.createdAt)}
@@ -439,7 +388,6 @@ export function CommunityFeed() {
                   </div>
                 </div>
 
-                {repostLabels[post.id] && <div className="mb-1 flex items-center gap-2 text-[12px] font-medium text-gray-500"><span className="text-[#00BA7C]">🔁</span><span>{repostLabels[post.id] === 'You' ? 'You reposted' : `${repostLabels[post.id]} reposted`}</span></div>}
                 <p className="mt-0.5 whitespace-pre-wrap break-words text-[14px] leading-[19px] text-gray-900">{post.text}</p>
                 {post.imageUrl && <img src={post.imageUrl} alt="Post attachment" style={{ width: "100%", height: "auto", maxHeight: 420 }} className="mt-3 rounded-2xl border border-gray-100 object-cover" />}
                 {post.quotePost && <div className="mt-3 rounded-2xl border border-gray-200 p-3"><p className="text-xs font-semibold text-gray-700">{post.quotePost.authorName}</p><p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{post.quotePost.text}</p></div>}
@@ -447,7 +395,7 @@ export function CommunityFeed() {
 
                 <div className="mt-2 flex items-center justify-between pr-1 text-gray-500">
                   <button type="button" onClick={event => { setActivePost(post); event.currentTarget.blur(); }} aria-label="Reply" className="inline-flex items-center gap-1.5 text-gray-500 hover:text-[#1D9BF0]"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.7-3.1A8 8 0 1 1 20 11.5Z" strokeLinecap="round" strokeLinejoin="round"/></svg><span className="text-[12px]">{commentCounts[post.id] || 0}</span></button>
-                  <button type="button" onClick={() => setRepostMenuPost(post)} aria-label="Repost or quote" aria-pressed={repostedIds.includes(post.id)} className={`inline-flex items-center gap-1.5 ${repostedIds.includes(post.id) ? 'text-[#00BA7C]' : 'text-gray-500 hover:text-[#00BA7C]'}`}><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/></svg><span className="text-[12px]">{repostCounts[post.id] || 0}</span></button>
+                  <button type="button" onClick={() => { setQuotedPost(post); setText(''); setImageUrl(''); setImageKey(''); setImagePreview(''); setComposerOpen(true); }} aria-label="Quote post" className="inline-flex items-center gap-1.5 text-gray-500 hover:text-[#9a6a36]"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M7 7h10M7 12h6M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-7l-5 3v-3H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></svg><span className="text-[12px]">Quote</span></button>
                   <button type="button" onClick={() => void handleLike(post.id)} aria-pressed={likedIds.includes(post.id)} disabled={pendingLikeIds.includes(post.id)} aria-label={likedIds.includes(post.id) ? 'Unlike post' : 'Like post'} style={{ WebkitTapHighlightColor: 'transparent' }} className={`inline-flex items-center gap-1.5 ${likedIds.includes(post.id) ? 'text-[#F91880]' : 'text-gray-500 hover:text-[#F91880]'}`}><svg viewBox="0 0 24 24" className="h-4 w-4" fill={likedIds.includes(post.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7"><path d="M20.8 8.8c0 5.1-8.8 11-8.8 11s-8.8-5.9-8.8-11A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.6Z" strokeLinecap="round" strokeLinejoin="round"/></svg><span className="text-[12px]">{likeCounts[post.id] || 0}</span></button>
                   <button type="button" onClick={() => void handleShare(post)} aria-label="Share post" className="inline-flex items-center text-gray-500 hover:text-[#1D9BF0]"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6"/></svg></button>
                 </div>
@@ -491,8 +439,6 @@ export function CommunityFeed() {
           <div className="relative flex h-8 w-8 items-center justify-center"><svg viewBox="0 0 36 36" className="h-8 w-8 -rotate-90"><circle cx="18" cy="18" r="15" fill="none" stroke="#eff3f4" strokeWidth="3"/><circle cx="18" cy="18" r="15" fill="none" stroke={text.length > 260 ? '#F4212E' : '#1D9BF0'} strokeWidth="3" strokeLinecap="round" strokeDasharray={94.25} strokeDashoffset={94.25 * (1 - text.length / COMMUNITY_POST_MAX_LENGTH)} /></svg><span className="absolute text-[9px] text-[#536471]">{COMMUNITY_POST_MAX_LENGTH - text.length}</span></div>
         </div>
       </div>}
-
-      {repostMenuPost && <div className="fixed inset-0 z-[85] flex items-end justify-center bg-black/35 sm:items-center sm:p-4" onMouseDown={event => { if (event.target === event.currentTarget) setRepostMenuPost(null); }}><section role="dialog" aria-modal="true" aria-label="Repost options" className="w-full rounded-t-2xl bg-white pb-[max(18px,env(safe-area-inset-bottom))] pt-3 shadow-2xl sm:max-w-sm sm:rounded-2xl"><div className="mx-auto mb-3 h-1 w-10 rounded-full bg-gray-300 sm:hidden"/><button type="button" onClick={() => void handleRepost(repostMenuPost)} className="flex w-full items-center gap-4 px-5 py-4 text-left text-[15px] font-semibold text-[#0f1419] hover:bg-gray-50"><span className="text-xl">↻</span>{repostedIds.includes(repostMenuPost.id) ? 'Undo repost' : 'Repost'}</button><button type="button" onClick={() => { setQuotedPost(repostMenuPost); setText(''); setImageUrl(''); setImagePreview(''); setComposerOpen(true); setRepostMenuPost(null); }} className="flex w-full items-center gap-4 px-5 py-4 text-left text-[15px] font-semibold text-[#0f1419] hover:bg-gray-50"><span className="text-xl">▤</span>Quote</button><button type="button" onClick={() => setRepostMenuPost(null)} className="mt-1 w-full border-t border-gray-100 px-5 py-4 text-left text-sm text-[#536471]">Cancel</button></section></div>}
 
       {reportingPost && <div className="fixed inset-0 z-[95] flex items-end justify-center bg-[#211b13]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5">
         <section role="dialog" aria-modal="true" aria-labelledby="report-title" className="w-full rounded-t-2xl border border-[#e5ddce] bg-[#fffdf9] p-5 shadow-2xl sm:max-w-lg sm:rounded-2xl">
