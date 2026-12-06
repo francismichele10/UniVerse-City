@@ -154,7 +154,7 @@ export function CommunityProfileView({ initialProfile }: { initialProfile: Profi
         <div><p className="text-sm font-extrabold tracking-tight text-[#17212b]">Community profile</p><p className="text-[11px] text-[#82909c]">Your identity across UniVerse-City</p></div>
       </div>
 
-      <section className="overflow-hidden border-b border-[#e7ebef] bg-white sm:rounded-b-2xl sm:border-x sm:border-b">
+      <section className="overflow-visible border-b border-[#e7ebef] bg-white sm:rounded-b-2xl sm:border-x sm:border-b">
         <div className="px-5 pb-7 pt-7 sm:px-9 sm:pt-9">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-[5px] border-white bg-[#e9eff4] text-2xl font-bold text-[#31516a] shadow-sm sm:h-32 sm:w-32">
